@@ -1,4 +1,4 @@
-# Upstream pins
+﻿# Upstream pins
 
 The trees this port is built on are git submodules under `upstream/`, pinned to exact
 commits. Rebuilding at these pins reproduces the reference APKs' sources (except the engine
@@ -22,7 +22,7 @@ cross-checking the DWARF paths against the public repos at the pins above:
 | `ncl-hl1-source-sdk/android_stubs/{tier0,vstdlib}` | the SDK at `c9f95e6` has no `android_stubs/` directory at all | the shims are reconstructed in `port/shims/` (see `OTHER_MODULES.md`) |
 | `nextclient/gameui/src/Account/*` (`NkAccount`, `NkHttp`, `NkJson`, `NkAvatares`, `NkAvatarSteam`) | paths are in `libGameUI.so`'s DWARF, but `nextclient/gameui/src` in the public tree has no `Account/` and the full history (478 commits) never had it | the account/friends UI has to be re-created or obtained from the dev |
 | `nextclient/steam_api_proxy/src/api_impl/{NkVoice,AvatarDownloader,AvatarPublisher,CustomAvatarStore,SteamFriendsProxy,...}` | only `SteamAPI.cpp` is public; DWARF lists the rest | the Steam proxy's friends/avatar/voice parts are binary-only |
-| `cs16-client/cl_dll/nk/*` (49 files) | public `cs16-client` has no `cl_dll/nk`; the paths only exist in `libclient_android_arm64.so` | the HUD suite (radar/crosshair/killfeed/avatars) is binary-only, see `HUD_AND_RADAR.md` |
+| `cs16-client/cl_dll/nk/*` (47 files) | public `cs16-client` has no `cl_dll/nk`; the paths only exist in `libclient_android_arm64.so` | the HUD suite (radar/crosshair/killfeed/avatars) is binary-only, see `HUD_AND_RADAR.md` |
 | `cs16-client/3rdparty/mainui_cpp/menus/Nk*` (5 pages) | public tree has `mainui_cpp` but no `Nk*` pages | the NextClient settings pages are binary-only |
 | `3rdparty/vgui2_support*` (the host) | not in `xash3d-fwgs`; only in the dev's fork | reconstructed in `port/vgui2_support` |
 | engine commit `a4d4155-dirty` | not reachable from `FWGS/xash3d-fwgs` | pinned to `f31b8c3b`, engine loader added by `port/engine` |

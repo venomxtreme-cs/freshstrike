@@ -1,7 +1,7 @@
-# The NextClient HUD suite (`cl_dll/nk`) and menu pages
+﻿# The NextClient HUD suite (`cl_dll/nk`) and menu pages
 
 The HUD is **not** part of GameUI and **not** a separate `.so`. The dev compiled it into the
-client DLL: `libclient_android_arm64.so` contains 49 source files under
+client DLL: `libclient_android_arm64.so` contains 47 files (23 `.cpp` + 24 `.h`) under
 `cs16-client/cl_dll/nk/`, all named in Portuguese (`Abate` = kill, `Desenho` = drawing,
 `Placar` = scoreboard, `Visao` = view). This document maps those files to features and to
 the cvars they own, so each can be ported and tested independently.

@@ -1,4 +1,4 @@
-# Complete module matrix — everything the NextClient dev shipped
+﻿# Complete module matrix — everything the NextClient dev shipped
 
 This is the authoritative list of **all** modules involved, not just GameUI. It is derived
 from three independent sources, each of which can be re-checked later:
@@ -31,7 +31,7 @@ The extracted lists live in `REVERSED/data/sources/*.txt` and
 | `libsteam_api.so` | 838 files | `nextclient/steam_api_proxy/src` (28), `nitro_utils`, `packages/data_encoding`, `stb` | Steam API emulation over Nitro, incl. **`NkVoice`** |
 | `libvgui2_support.so` | host | `3rdparty/vgui2_support/{vgui_int,vgui_surf,vgui2_gameui,vgui2_int,vgui2_surf}.cpp` + `3rdparty/vgui2_support_vgui2-dev/src/{interface,KeyValues,Panel,VGui2Interfaces}.cpp` | the **custom host** with `InitAPI`, `BaseUI001`, `VGui2_Startup`, Portuguese logs — see `GAMEUI_IN_XASH.md` |
 | `libmenu_android_arm64.so` | 189 files | `cs16-client/3rdparty/mainui_cpp` (fork) | the 2D menu, **with NextClient pages** (Nk*) |
-| `libclient_android_arm64.so` | 301 files | `cs16-client/cl_dll` + **`cl_dll/nk`** (49 files) | the client DLL, **with the whole NK HUD/radar/killfeed suite** |
+| `libclient_android_arm64.so` | 301 files | `cs16-client/cl_dll` + **`cl_dll/nk`** (47 files) | the client DLL, **with the whole NK HUD/radar/killfeed suite** |
 | `libyapb_android_arm64.so` | — | `YaPB` | bots, unrelated to NextClient |
 | `libfilesystem_stdio.so` | — | `xash3d-fwgs/filesystem/*` + `VFileSystem009.cpp` | **stock FWGS**, not the NextClient proxy |
 | `libxash.so`, `libref_*`, `libSDL2.so` | — | Xash3D FWGS fork | engine + renderers |
@@ -107,7 +107,7 @@ Outside NextClient but part of what the dev built:
 
 | Module | Purpose | Shipped | Evidence |
 |---|---|---|---|
-| `cs16-client/cl_dll/nk` | **HUD suite** — radar, killfeed, crosshair, chat, avatars, stats | **yes** | 49 source paths |
+| `cs16-client/cl_dll/nk` | **HUD suite** — radar, killfeed, crosshair, chat, avatars, stats | **yes** | 47 source paths |
 | `cs16-client/3rdparty/mainui_cpp` + `menus/Nk*` | 2D menu with NextClient settings pages | **yes** | 189 + 5 source paths |
 | `xash3d-fwgs` fork (`vgui2_support`, engine loader patches) | loads GameUI, paints VGUI2, touch bridge | **yes** | `libvgui2_support.so`, engine strings |
 
@@ -123,7 +123,7 @@ NextClient history never contained them):
 |---|---|---|
 | `gameui/src/Account/*` — `NkAccount`, `NkHttp`, `NkJson`, `NkAvatares`, `NkAvatarSteam`, `NkConversaDialog`, `NkCardServidorAmigo` | paths in `libGameUI.so`, `Account/` absent from `nextclient/gameui/src` | account + friends/chat UI must be reconstructed |
 | `steam_api_proxy` friends/avatar/voice (`NkVoice`, `AvatarDownloader`, `AvatarPublisher`, `CustomAvatarStore`, `SteamFriendsProxy`, `SteamBadge`) | only `SteamAPI.cpp` is public | Steam friends/voice must be reconstructed |
-| `cl_dll/nk/*` (49 files) | public `cs16-client` has no `cl_dll/nk` | whole HUD suite must be reconstructed |
+| `cl_dll/nk/*` (47 files) | public `cs16-client` has no `cl_dll/nk` | whole HUD suite must be reconstructed |
 | `mainui_cpp/menus/Nk*.cpp` (5 pages) | not in public `cs16-client` | settings pages must be reconstructed |
 
 Everything else in the tables above compiles from the pinned submodules.
