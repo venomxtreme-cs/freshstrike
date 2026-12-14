@@ -12,6 +12,7 @@ docs/
   LIB_MODIFICATIONS.md   per-library binary audit: what he changed inside each .so
   RENDERING_BACKEND.md   which GL backend the APK loads (GLES3 first) + renderer patches
   APK_CONTENTS.md        every data file added to the two APKs (assets, configs, dex)
+  TEST_APK.md            test-on-device plan + repack/sign/install harness (tools/apk_test)
   HUD_AND_RADAR.md       the cl_dll/nk HUD suite + the NextClient menu pages + NkVoice
   NEXTCLIENT_PATCHES.md  the changes NextClient needs for Xash/Android
   OTHER_MODULES.md       libmenu vs legacy VGUI1 vs the rest of the NextClient modules
