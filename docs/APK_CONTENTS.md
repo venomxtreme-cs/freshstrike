@@ -60,7 +60,7 @@ intermediate files — also left in the APK.
 
 | Entry | Files | Size | Notes |
 |---|---|---|---|
-| `lib/` | 32 | 125.4 MB | per ABI: `libxash.so`, `libSDL2.so`, `libmenu.so`, `libfilesystem_stdio.so`, `libref_gl4es.so`, `libref_gles1.so`, `libref_gles3compat.so`, **`libvgui2_support.so`** |
+| `lib/` | 32 | 125.4 MB | per ABI: `libxash.so`, `libSDL2.so`, `libmenu.so`, `libfilesystem_stdio.so`, `libref_gl4es.so`, `libref_gles1.so`, `libref_gles3compat.so`, **`libvgui2_support.so`** — the shipped engine prefers the GLES3 backend (`RENDERING_BACKEND.md`) |
 | `assets/gfx/` | 69 | 2.1 MB | engine shell gfx |
 | `assets/resource/` | 40 | 0.7 MB | engine menu resources |
 | `assets/touch_default/` | 37 | 0.4 MB | stock touch layout |

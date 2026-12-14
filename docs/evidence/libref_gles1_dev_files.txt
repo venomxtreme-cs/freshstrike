@@ -1,0 +1,1 @@
+﻿libref_gles1.so.txt: 59 stock, 0 dev-only, 5 in un-fetched submodule

@@ -30,7 +30,8 @@ Raw output per library is checked in under `docs/evidence/`. Scripts are in
 | `libxash.so` | engine | **heavily modified** | 232 stock sources, 9 new NK sources, 108 new functions in 27 stock files, now needs `libstdc++` |
 | `libfilesystem_stdio.so` | engine filesystem | **patched** | 3 new functions in `filesystem/android.c` |
 | `libmenu.so` (Xash APK) | engine menu (`FWGS/mainui`) | **stock** | 147/147 sources upstream, 0 new functions |
-| `libref_gl4es.so`, `libref_gles1.so`, `libref_gles3compat.so`, `libSDL2.so` | renderers / SDL | **stock** | no NK symbols, only incidental `nk_` substrings |
+| `libref_gl4es.so`, `libref_gles1.so`, `libref_gles3compat.so` | renderers (GLES backends) | **patched inline** | +`viewmodel_fov` cvar in each (`R_Init`), no new files/functions - see §9 |
+| `libSDL2.so` | window / GL context / input | **stock** | no NK symbols; only stock `SDL_GL_*` usage |
 | `libvgui2_support.so` | VGUI2 host (engine side) | **new, private library** | not in FWGS at all; 6 host sources + vendored `vgui2-dev` |
 | `libclient_android_arm64.so` | game client | **patched** | +47 files in `cl_dll/nk/`, 4 hooks in stock files |
 | `libmenu_android_arm64.so` | `mainui_cpp` | **patched** | +5 `menus/Nk*.cpp`; everything else stock |
@@ -42,11 +43,16 @@ Raw output per library is checked in under `docs/evidence/`. Scripts are in
 | `libtier0.so`, `libvstdlib.so` | SDK stubs | **rebuilt** | the `android_stubs` sources were never published (see `OTHER_MODULES.md`) |
 
 So the answer is: **yes, the engine is modified** — more than any other library — and so are
-the client, the menu, GameUI and the filesystem module. `libyapb`, the engine menu, the
-renderers and SDL are untouched.
+the client, the menu, GameUI, the filesystem module and all three GLES renderer backends.
+`libyapb`, the engine menu and SDL are untouched.
+
+The rendering path itself is documented separately in `RENDERING_BACKEND.md`: the build is
+wired to try the **GLES3** backend (`libref_gles3compat.so`) first, then NanoGL, then GL4ES,
+because NextClient's custom render resolution needs framebuffer blits.
 
 ## 1. Engine — `libxash.so`
 
+The binary stamps its own build as `2026-09-10 17:45:15 -0300` (FWGS 0.21, NDK 29, clang 21).
 Unique line-table paths: 709, of which 638 are project files (the rest are NDK/libc++
 headers). 232 are stock, 348 belong to un-fetched dependency submodules, and 58 are outside
 upstream. Those 58 are:
@@ -108,9 +114,10 @@ Other stock files:
 | `common/http/net_http_xash.c` | `HTTP_RequestToMemory`, `HTTP_PostToMemory`, `HTTP_SubmitToMemory` |
 | `common/masterlist.c` | `NET_GetQueryLatencyMs` |
 | `common/mod_bmodel.c` | `NK_MaxClipNode16_r`, `NK_MaxClipNode32_r` |
+| `dll_int/ref_common.c` | **no new symbol**: the Android renderer list is reordered to `gles3compat, gles1, gl4es` (see §9 / `RENDERING_BACKEND.md`) |
 | `platform/android/android.c` | `Android_ShowMOTD`, `Android_CloseMOTD`, `Android_RestartGame`, `Android_NkPresencaPost` |
 | `platform/sdl2/joy_sdl2.c` | `Platform_Vibrate` |
-| `platform/sdl2/vid_sdl2.c` | `VID_NudgeCompositorRepaint` |
+| `platform/sdl2/vid_sdl2.c` | `VID_NudgeCompositorRepaint`, plus the NextClient custom render resolution inside stock `VID_SaveWindowSize` (GLES3 FBO + blit, see `RENDERING_BACKEND.md`) |
 | `server/sv_client.c` | `SV_SetPause_f`, `SV_Unpause_f`, `SV_Ack` |
 | `server/sv_cmds.c` | `SV_ServerSetPause_f`, `SV_ServerUnpause_f` |
 
@@ -272,7 +279,36 @@ starting point for reconstructing the five private files.
 use the stb font path, as `VGUI2_RENDERING.md` predicted. `DT_NEEDED` lists `libGLESv2.so`
 but the library imports **no** GL/EGL entry points — a declared-but-unused dependency.
 
-## 9. Stubs and stock libraries
+## 9. Renderers — `libref_gles3compat.so`, `libref_gles1.so`, `libref_gl4es.so`
+
+All three are the FWGS renderer sources plus `gl4es`/`nanogl`/`gl2_shim`, built for Android.
+File-level they are clean: 63/63, 59/59 and 59/59 recorded sources resolve upstream, and
+`func_drift` finds no added functions. But each carries one **inline** addition: a
+`viewmodel_fov` cvar registered in `R_Init`, next to the `r_studio_*` cvars.
+
+| cvar | default | flags | description |
+|---|---|---|---|
+| `viewmodel_fov` | `"90"` | `1` (`FCVAR_ARCHIVE`) | `"NextClient: viewmodel field of view"` |
+
+| Library | cvar struct (`.data`) | name / string / description slots |
+|---|---|---|
+| `libref_gles3compat.so` | `0x584b0` | `0x584b0` / `0x584b8` / `0x584d0` |
+| `libref_gles1.so` | `0x52cc0` | `0x52cc0` / `0x52cc8` / `0x52ce0` |
+| `libref_gl4es.so` | `0x180f38` | `0x180f38` / `0x180f40` / `0x180f58` |
+
+`viewmodel_fov` exists nowhere in the FWGS tree. The value is consumed by the engine's
+sandbox cvar table (`.data.rel.ro:0x2bf0d0..0x2bf228` in `libxash.so`, read by
+`CL_NkSandbox*` and `CL_ParseUserMessage`) and exposed in GameUI's `CVideoAdvancedDialog`
+(`m_pFovViewmodelSlider`, `UpdateViewmodelFovSliderFromText`, token
+`#GameUI_FovViewModelAngle`). The client side is `_vm_fov_scale`.
+
+The backend selection array in the shipped `libxash.so` is also reordered
+(`gles3compat, gles1, gl4es` instead of `gles1, gl4es, gles3compat`), which is another
+`ref_common.c` source change. Full analysis, addresses and the reason (NextClient's
+GLES3-only custom render resolution in `VID_SaveWindowSize`) are in
+**`RENDERING_BACKEND.md`**.
+
+## 10. Stubs and stock libraries
 
 | Library | Conclusion |
 |---|---|
@@ -281,9 +317,9 @@ but the library imports **no** GL/EGL entry points — a declared-but-unused dep
 | `libyapb_android_arm64.so` | stock `yapb` at `4967a22`, no additions |
 | `libcs_android_arm64.so` | stripped Regamedll build, exports 9010 symbols, no NK identifiers |
 | `libmenu.so` (Xash APK) | stock `FWGS/mainui` at `a247761` |
-| `libref_*`, `libSDL2.so` | stock third-party builds |
+| `libSDL2.so` | stock SDL2; only the standard `SDL_GL_*`/`SDL_Render*` usage |
 
-## 10. What this adds to the port plan
+## 11. What this adds to the port plan
 
 The earlier 12-unit list is still right, but unit 3 (host surface) is now known to be **6
 private files of glue over two public projects**, not a rewrite, and there is a new unit:
@@ -297,8 +333,9 @@ private files of glue over two public projects**, not a rewrite, and there is a 
 | engine_mini adapter | 2 | 0 | open |
 | gameui main body (Browser is public) | 0 | 5 | open |
 | steam proxy base | 0 | 0 | open |
-| **engine patch set** | **9** | **27** | open |
+| **engine patch set** | **9** | **28** | open |
 | filesystem asset index | 0 | 1 | open |
+| **renderers (gles3compat, gles1, gl4es)** | 0 | **3** | open |
 | engine loader (`port/engine`) | 0 | 0 | **done** |
 | tier0 / vstdlib shims | 0 | 0 | **done** |
 | Account (`gameui/src/Account`) | 9 | 0 | open |
@@ -307,7 +344,8 @@ private files of glue over two public projects**, not a rewrite, and there is a 
 | `mainui_cpp` `Nk*` pages | 5 | 0 | open |
 | assets (copy from APK) | 0 | 0 | open |
 
-Totals: **98 new private files** + **37 stock files patched**. Minimum for a first launch:
+Totals: **98 new private files** + **40 stock files patched** (28 engine incl. `ref_common.c`,
+5 GameUI, 4 client, 1 filesystem, 3 renderers). Minimum for a first launch:
 host 6 + engine_mini 2 + engine `vgui_draw` 1 (+ hooks) + filesystem 1 + a 1-file Account
 stub ≈ **11 files**, with the public `freevgui` + `vgui2-dev` trees doing the heavy lifting
 inside the host.
@@ -331,4 +369,7 @@ libsteam_api_dev_files.txt / libsteam_api_added_symbols.txt
 libGameUI_dev_files.txt / libGameUI_added_symbols.txt
 libvgui2_dev_files.txt
 libvgui2_support_dev_files.txt
+libref_gles3compat_dev_files.txt / libref_gles3compat_added_symbols.txt
+libref_gles1_dev_files.txt / libref_gles1_added_symbols.txt
+libref_gl4es_dev_files.txt / libref_gl4es_added_symbols.txt
 ```

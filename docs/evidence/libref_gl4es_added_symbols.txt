@@ -1,0 +1,2 @@
+﻿libref_gl4es.so: 96 files with definitions
+total: 0 symbols absent from upstream text across 0 stock files

@@ -34,7 +34,7 @@ The extracted lists live in `REVERSED/data/sources/*.txt` and
 | `libclient_android_arm64.so` | 301 files | `cs16-client/cl_dll` + **`cl_dll/nk`** (47 files) | the client DLL, **with the whole NK HUD/radar/killfeed suite** |
 | `libyapb_android_arm64.so` | — | `YaPB` | bots, unrelated to NextClient |
 | `libfilesystem_stdio.so` | — | `xash3d-fwgs/filesystem/*` + `VFileSystem009.cpp` | **stock FWGS**, not the NextClient proxy |
-| `libxash.so`, `libref_*`, `libSDL2.so` | — | Xash3D FWGS fork | engine + renderers |
+| `libxash.so`, `libref_*`, `libSDL2.so` | - | Xash3D FWGS fork | engine + renderers; the three GL backends carry a `viewmodel_fov` cvar and the shipped engine prefers `ref_gles3compat` (`RENDERING_BACKEND.md`) |
 
 ### What is statically linked inside `libGameUI.so`
 
@@ -132,9 +132,11 @@ Everything else in the tables above compiles from the pinned submodules.
 The binary audit behind these claims — which stock files were *patched*, not just which
 files are missing — is in `LIB_MODIFICATIONS.md`, with the raw per-library output under
 `docs/evidence/`. Short version: `libxash.so` has 108 added functions in 27 stock files and
-9 new sources; `libclient` has 4 hooks; `libmenu_android` has 5 new menu files; `libGameUI`
-has 12 hooks; `libfilesystem_stdio` has 3; `libyapb`, the engine menu, the renderers and SDL
-are untouched.
+9 new sources, plus inline patches without new symbols (`ref_common.c` renderer order,
+    `vid_sdl2.c` custom render resolution); `libclient` has 4 hooks; `libmenu_android` has 5
+new menu files; `libGameUI` has 12 hooks; `libfilesystem_stdio` has 3; the three `libref_*`
+GLES backends each add the `viewmodel_fov` cvar (no new files/functions); `libyapb`, the
+engine menu and SDL are untouched.
 
 ---
 

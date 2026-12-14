@@ -1,0 +1,2 @@
+﻿libref_gles3compat.so: 28 files with definitions
+total: 0 symbols absent from upstream text across 0 stock files
