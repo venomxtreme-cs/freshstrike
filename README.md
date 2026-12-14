@@ -28,7 +28,7 @@ upstream/xash3d-fwgs    clean upstream  + overlay/xash3d-fwgs/
 upstream/NextClient     clean upstream  + overlay/NextClient/
 ```
 
-Apply overlays with `scripts/apply_overlay.ps1` (copies files, keeps upstream pristine so you
+Apply overlays with `tools/apply_overlay.ps1` (copies files, keeps upstream pristine so you
 can `git -C upstream/... checkout .` at any time).
 
 ## Two tracks

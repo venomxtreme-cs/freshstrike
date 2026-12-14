@@ -1,6 +1,6 @@
 [submodule "upstream/NextClient"]
 	path = upstream/NextClient
-	url = https://github.com/CS-NextClient/NextClient.git
+	url = https://github.com/venomxtreme-cs/NextClient.git
 	branch = main
 [submodule "upstream/cs16-client"]
 	path = upstream/cs16-client

@@ -6,12 +6,21 @@ commit, see the note at the bottom).
 
 | Submodule | URL | Pin | Date | Why this one |
 |---|---|---|---|---|
-| `upstream/NextClient` | `https://github.com/CS-NextClient/NextClient` | `1b0c7bd4593ea7e59479b584c47c8cf6939ed3f4` | 2026-12-12 | `main` tip at extraction time; exports `GameUI007` / `GameUINext004` / `ServerBrowserEx001`, matches the shipped `libGameUI.so` interface set |
+| `upstream/NextClient` | `https://github.com/venomxtreme-cs/NextClient` (your fork of `CS-NextClient/NextClient`) | `1b0c7bd4593ea7e59479b584c47c8cf6939ed3f4` | 2026-12-12 | `main` tip at extraction time; exports `GameUI007` / `GameUINext004` / `ServerBrowserEx001`, matches the shipped `libGameUI.so` interface set |
 | `upstream/cs16-client` | `https://github.com/Velaron/cs16-client` | `bb60674c120ae9bf8fa7854018bea8a77e71c17f` | 2026-08-24 | exact commit in the reference APK name `CS16Client_1.35-bb60674.apk` |
 | `upstream/xash3d-fwgs` | `https://github.com/FWGS/xash3d-fwgs` | `f31b8c3b0cb6290c666222348d8ff2b1ba2f6e26` | 2026-12-09 | closest reproducible commit to the reference engine (see caveat) |
 
+Imported into the account as owned copies as well:
+
+```
+venomxtreme-cs/NextClient           fork of CS-NextClient/NextClient      (pinned commit present)
+venomxtreme-cs/ncl-hl1-source-sdk   fork of CS-NextClient/ncl-hl1-source-sdk (VGUI2 sources, 7950219)
+```
+
 NextClient's own submodules (`dep/ncl-hl1-source-sdk`, `vcpkg`) are pinned by that commit;
-`git submodule update --init --recursive` gets them.
+`git submodule update --init --recursive` gets them. To make the VGUI2 work land in your
+account, run `tools/remap_submodules.ps1` (or `.sh`), which points
+`dep/ncl-hl1-source-sdk` at your fork.
 
 ## Caveat: the reference engine commit is not public
 
