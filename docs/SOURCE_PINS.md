@@ -17,6 +17,11 @@ venomxtreme-cs/NextClient           fork of CS-NextClient/NextClient      (pinne
 venomxtreme-cs/ncl-hl1-source-sdk   fork of CS-NextClient/ncl-hl1-source-sdk (VGUI2 sources, 7950219)
 ```
 
+Those two are **public forks** (GitHub refuses to make a fork private: `PATCH visibility`
+returns 422). That is fine because they stay unmodified - all porting work lives in
+`overlay/` inside this private repo and is applied with `tools/apply_overlay.ps1`. Keep the
+forks pristine so `git -C upstream/NextClient checkout .` always works.
+
 NextClient's own submodules (`dep/ncl-hl1-source-sdk`, `vcpkg`) are pinned by that commit;
 `git submodule update --init --recursive` gets them. To make the VGUI2 work land in your
 account, run `tools/remap_submodules.ps1` (or `.sh`), which points
