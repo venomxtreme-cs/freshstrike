@@ -1,0 +1,5 @@
+﻿libvgui2.so.txt: 91 stock, 4 dev-only, 0 in un-fetched submodule
+    DEV  D:/MUSICAS/n/dep/stb/include/stb/stb_image.h
+    DEV  D:/MUSICAS/n/dep/stb/include/stb_truetype.h
+    DEV  vgui2/surfacelib/StbFont.cpp
+    DEV  vgui2/surfacelib/StbFont.h

@@ -1,0 +1,11 @@
+﻿libsteam_api.so: 236 files with definitions
+  packages/data_encoding/src/sha256.cpp  (2/2 defined names absent upstream)
+      + Sha256Digest
+      + Sha256Hex
+  steam_api_proxy/src/api_impl/SteamAPI.cpp  (5/36 defined names absent upstream)
+      + NextClient_GetCurrentGameLanguage
+      + NextClient_GetLocalSteamAvatar
+      + NextClient_IsRealSteam
+      + NkUnwindCallback
+      + NkWriteBacktrace
+total: 7 symbols absent from upstream text across 2 stock files

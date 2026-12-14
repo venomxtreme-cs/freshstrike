@@ -1,0 +1,97 @@
+﻿libGameUI.so: 358 files with definitions
+  gameui/src/GameUi/BasePanel.cpp  (1/2 defined names absent upstream)
+      + Create_CFooterPanel
+  gameui/src/GameUi/Controls/CvarSlider.cpp  (1/1 defined names absent upstream)
+      + Create_CCvarSlider
+  gameui/src/GameUi/Controls/URLButton.cpp  (1/1 defined names absent upstream)
+      + Create_URLButton
+  gameui/src/GameUi/GameConsole.cpp  (1/2 defined names absent upstream)
+      + __CreateCGameConsoleIGameConsole_interface
+  gameui/src/GameUi/GameConsoleNext.cpp  (1/2 defined names absent upstream)
+      + __CreateCGameConsoleIGameConsoleNext_interface
+  gameui/src/GameUi/GameUi.cpp  (7/12 defined names absent upstream)
+      + NkGameUiInfoValueForKey
+      + NkGameUiProf
+      + NkServidorAleatorioFrame
+      + NkServidorAleatorioIniciar
+      + NkServidorAtual
+      + NkTraceLigado
+      + __CreateCGameUIIGameUI_interface
+  gameui/src/GameUi/GameUiNext.cpp  (1/2 defined names absent upstream)
+      + __CreateCGameUIIGameUINext_interface
+  gameui/src/GameUi/OptionsDialog/OptionsSubKeyboard.cpp  (1/3 defined names absent upstream)
+      + NkTraceKB
+  gameui/src/GameUi/OptionsDialog/OptionsSubMultiplayer.cpp  (3/3 defined names absent upstream)
+      + NkAvatarDaSteam
+      + NkNomeDaSteam
+      + WriteAvatarTGA32
+  gameui/src/ServerBrowser/DialogGameInfo.cpp  (1/1 defined names absent upstream)
+      + NkPlayersInfoValueForKey
+  gameui/src/ServerBrowser/ServerBrowser.cpp  (1/2 defined names absent upstream)
+      + __CreateCServerBrowserIServerBrowserEx_interface
+  gameui/src/ServerBrowser/ServerBrowserDialog.cpp  (1/1 defined names absent upstream)
+      + NkInfoValueForKey
+  public/tier1/strtools.h  (3/3 defined names absent upstream)
+      + V_sprintf_safe<256UL>
+      + V_swprintf_safe<256UL>
+      + V_swprintf_safe<64UL>
+  tier1/strtools_unicode.cpp  (1/19 defined names absent upstream)
+      + Q_UnicodeConvertT<wchar_t, wchar_t, true, (anonymous namespace)::Q_UTF32ToUChar32, (anonymous namespace)::Q_UChar32ToUTF32Len, (anonymous namespace)::Q_UChar32ToUTF32>
+  vgui2/vgui_controls/AnimatingImagePanel.cpp  (1/1 defined names absent upstream)
+      + Create_AnimatingImagePanel
+  vgui2/vgui_controls/BitmapImagePanel.cpp  (1/1 defined names absent upstream)
+      + Create_CBitmapImagePanel
+  vgui2/vgui_controls/Button.cpp  (1/1 defined names absent upstream)
+      + Create_Button
+  vgui2/vgui_controls/CheckButton.cpp  (1/1 defined names absent upstream)
+      + Create_CheckButton
+  vgui2/vgui_controls/ControllerMap.cpp  (1/3 defined names absent upstream)
+      + Create_CControllerMap
+  vgui2/vgui_controls/Divider.cpp  (1/1 defined names absent upstream)
+      + Create_Divider
+  vgui2/vgui_controls/EditablePanel.cpp  (1/2 defined names absent upstream)
+      + Create_EditablePanel
+  vgui2/vgui_controls/ExpandButton.cpp  (1/1 defined names absent upstream)
+      + Create_ExpandButton
+  vgui2/vgui_controls/GraphPanel.cpp  (1/1 defined names absent upstream)
+      + Create_GraphPanel
+  vgui2/vgui_controls/ImagePanel.cpp  (1/1 defined names absent upstream)
+      + Create_ImagePanel
+  vgui2/vgui_controls/Label.cpp  (1/1 defined names absent upstream)
+      + Create_Label
+  vgui2/vgui_controls/ListPanel.cpp  (1/3 defined names absent upstream)
+      + Create_ListPanel
+  vgui2/vgui_controls/ListViewPanel.cpp  (1/2 defined names absent upstream)
+      + Create_ListViewPanel
+  vgui2/vgui_controls/Menu.cpp  (1/2 defined names absent upstream)
+      + Create_Menu
+  vgui2/vgui_controls/MenuBar.cpp  (1/1 defined names absent upstream)
+      + Create_MenuBar
+  vgui2/vgui_controls/MenuButton.cpp  (1/1 defined names absent upstream)
+      + Create_MenuButton
+  vgui2/vgui_controls/MenuItem.cpp  (1/1 defined names absent upstream)
+      + Create_MenuItem
+  vgui2/vgui_controls/Panel.cpp  (1/10 defined names absent upstream)
+      + Create_Panel
+  vgui2/vgui_controls/PanelListPanel.cpp  (1/1 defined names absent upstream)
+      + Create_PanelListPanel
+  vgui2/vgui_controls/ProgressBar.cpp  (2/2 defined names absent upstream)
+      + Create_ContinuousProgressBar
+      + Create_ProgressBar
+  vgui2/vgui_controls/RadioButton.cpp  (1/1 defined names absent upstream)
+      + Create_RadioButton
+  vgui2/vgui_controls/RichText.cpp  (1/1 defined names absent upstream)
+      + Create_RichText
+  vgui2/vgui_controls/SectionedListPanel.cpp  (1/1 defined names absent upstream)
+      + Create_SectionedListPanel
+  vgui2/vgui_controls/Slider.cpp  (1/1 defined names absent upstream)
+      + Create_Slider
+  vgui2/vgui_controls/TextEntry.cpp  (1/2 defined names absent upstream)
+      + Create_TextEntry
+  vgui2/vgui_controls/ToggleButton.cpp  (1/1 defined names absent upstream)
+      + Create_ToggleButton
+  vgui2/vgui_controls/TreeView.cpp  (1/1 defined names absent upstream)
+      + Create_TreeView
+  vgui2/vgui_controls/TreeViewListControl.cpp  (1/1 defined names absent upstream)
+      + Create_CTreeViewListControl
+total: 53 symbols absent from upstream text across 42 stock files

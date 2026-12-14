@@ -1,0 +1,20 @@
+﻿libclient_android_arm64.so: 115 files with definitions
+  cl_dll/cdll_int.cpp  (1/21 defined names absent upstream)
+      + __CreateCClientExportsIGameClientExports_interface
+  cl_dll/health.cpp  (1/2 defined names absent upstream)
+      + NkMsgFunc_HealthNEx
+  cl_dll/hud/scoreboard.cpp  (1/1 defined names absent upstream)
+      + NkSpecQuebrar
+  cl_dll/unicode_strtools.cpp  (7/20 defined names absent upstream)
+      + Q_UnicodeConvertT<char, char, true, &Q_UTF8ToUChar32, &Q_UChar32ToUTF8Len, &Q_UChar32ToUTF8>
+      + Q_UnicodeConvertT<char, unsigned int, true, &Q_UTF8ToUChar32, &Q_UChar32ToUTF32Len, &Q_UChar32ToUTF32>
+      + Q_UnicodeConvertT<char, unsigned short, true, &Q_UTF8ToUChar32, &Q_UChar32ToUTF16Len, &Q_UChar32ToUTF16>
+      + Q_UnicodeConvertT<unsigned int, char, true, &Q_UTF32ToUChar32, &Q_UChar32ToUTF8Len, &Q_UChar32ToUTF8>
+      + Q_UnicodeConvertT<unsigned int, unsigned short, true, &Q_UTF32ToUChar32, &Q_UChar32ToUTF16Len, &Q_UChar32ToUTF16>
+      + Q_UnicodeConvertT<unsigned short, char, true, &Q_UTF16ToUChar32, &Q_UChar32ToUTF8Len, &Q_UChar32ToUTF8>
+      + Q_UnicodeConvertT<unsigned short, unsigned int, true, &Q_UTF16ToUChar32, &Q_UChar32ToUTF32Len, &Q_UChar32ToUTF32>
+  cl_dll/view.cpp  (1/18 defined names absent upstream)
+      + V_CalcRefdefOriginal
+  game_shared/voice_status_hud.cpp  (1/2 defined names absent upstream)
+      + NkVoiceEnsureIcons
+total: 12 symbols absent from upstream text across 6 stock files

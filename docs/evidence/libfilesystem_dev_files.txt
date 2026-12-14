@@ -1,0 +1,3 @@
+﻿libfilesystem_stdio.so.txt: 23 stock, 2 dev-only, 1 in un-fetched submodule
+    DEV  public/miniz.c
+    DEV  public/miniz.h

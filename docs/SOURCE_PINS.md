@@ -26,7 +26,7 @@ cross-checking the DWARF paths against the public repos at the pins above:
 | `cs16-client/cl_dll/nk/*` (47 files) | public `cs16-client` has no `cl_dll/nk`; the paths only exist in `libclient_android_arm64.so` | the HUD suite (radar/crosshair/killfeed/avatars) is binary-only, see `HUD_AND_RADAR.md` |
 | `cs16-client/3rdparty/mainui_cpp/menus/Nk*` (5 pages) | public tree has `mainui_cpp` but no `Nk*` pages | the NextClient settings pages are binary-only |
 | `3rdparty/vgui2_support/*.cpp` (`vgui_int`, `vgui_surf`, `vgui2_surf`, `vgui2_gameui`, `vgui2_int`) | not in `xash3d-fwgs`; only in the dev's fork | reconstructed in `port/vgui2_support` (the vendored `vgui2_support_vgui2-dev` part **is** public: `upstream/vgui2-dev`, and supplies `Panel.cpp`/`VGui2Interfaces.cpp`/`KeyValues.cpp`) |
-| engine commit `a4d4155-dirty` | not reachable from `FWGS/xash3d-fwgs` | pinned to `f31b8c3b`, engine loader added by `port/engine` |
+| engine commit `a4d4155-dirty` | not reachable from `FWGS/xash3d-fwgs` | pinned to `f31b8c3b`, engine loader added by `port/engine`; the source-level drift this pin causes is listed in `LIB_MODIFICATIONS.md` (108 names, of which the `Nk*`/`VGui*` ones are NextClient code and the rest is version skew) |
 
 These are exactly the pieces that must be written from the binaries; everything else can be
 compiled from the pins above.

@@ -1,0 +1,312 @@
+# What the dev actually changed inside the shipped `.so` files
+
+This answers one question precisely: **which libraries did he modify, and what exactly did
+he add to each one?** Everything below is derived from the binary itself, not from
+guessing: DWARF line tables (which record every source file that went into the build), the
+dynamic symbol table, and strings.
+
+## Method
+
+The reference libraries ship **unstripped**, with line tables that keep the build machine
+paths (`D:/MUSICAS/...`). For each library:
+
+1. `dwarf_sources.py` extracts every source path recorded in `.debug_line`.
+2. `lib_surface2.py` normalises those paths and classifies each one:
+   * **stock** – the file exists in the upstream tree at our pin;
+   * **dev-only** – the file does not exist upstream (added file);
+   * **submodule** – path lives under a dependency submodule not fetched in this checkout.
+3. `func_drift.py` resolves every `DW_TAG_subprogram` with a body to its source file and
+   checks the identifier against the upstream text of that file. A name that is absent is a
+   function the dev added to an otherwise stock file.
+4. `elf_info.py` reports `SONAME`, `DT_NEEDED`, and the exports/imports.
+
+Raw output per library is checked in under `docs/evidence/`. Scripts are in
+`tools/apk_audit/`.
+
+## Verdict per library
+
+| Library (arm64) | Role | Verdict | Evidence |
+|---|---|---|---|
+| `libxash.so` | engine | **heavily modified** | 232 stock sources, 9 new NK sources, 108 new functions in 27 stock files, now needs `libstdc++` |
+| `libfilesystem_stdio.so` | engine filesystem | **patched** | 3 new functions in `filesystem/android.c` |
+| `libmenu.so` (Xash APK) | engine menu (`FWGS/mainui`) | **stock** | 147/147 sources upstream, 0 new functions |
+| `libref_gl4es.so`, `libref_gles1.so`, `libref_gles3compat.so`, `libSDL2.so` | renderers / SDL | **stock** | no NK symbols, only incidental `nk_` substrings |
+| `libvgui2_support.so` | VGUI2 host (engine side) | **new, private library** | not in FWGS at all; 6 host sources + vendored `vgui2-dev` |
+| `libclient_android_arm64.so` | game client | **patched** | +47 files in `cl_dll/nk/`, 4 hooks in stock files |
+| `libmenu_android_arm64.so` | `mainui_cpp` | **patched** | +5 `menus/Nk*.cpp`; everything else stock |
+| `libyapb_android_arm64.so` | bots | **stock** | 44/44 upstream, no additions |
+| `libcs_android_arm64.so` | server DLL | **stock, stripped** | no debug info, no NK identifiers |
+| `libGameUI.so` | GameUI | **patched + private files** | 345 stock sources; Account/Nk/GeoIP files; 12 hooks in stock files |
+| `libsteam_api.so` | Steam proxy | **mostly private** | 19 stock files, the rest is his own proxy + curl/mbedtls |
+| `libvgui2.so` | SDK VGUI2 | **stock + font path** | 91/91 stock, only `surfacelib/StbFont.*` added |
+| `libtier0.so`, `libvstdlib.so` | SDK stubs | **rebuilt** | the `android_stubs` sources were never published (see `OTHER_MODULES.md`) |
+
+So the answer is: **yes, the engine is modified** — more than any other library — and so are
+the client, the menu, GameUI and the filesystem module. `libyapb`, the engine menu, the
+renderers and SDL are untouched.
+
+## 1. Engine — `libxash.so`
+
+Unique line-table paths: 709, of which 638 are project files (the rest are NDK/libc++
+headers). 232 are stock, 348 belong to un-fetched dependency submodules, and 58 are outside
+upstream. Those 58 are:
+
+* **9 new NextClient sources**
+* 21 vendored `engine/client/soundlib/libmpg/*` (MP3 decoder copied in-tree; upstream uses
+  `3rdparty/mpg123`)
+* 2 `public/miniz.c/.h` (upstream keeps `3rdparty/miniz`)
+* 26 SDL2 headers (upstream submodule is SDL3)
+
+### 1.1 New files and their functions (from DWARF)
+
+| File | Functions | What it is |
+|---|---|---|
+| `engine/client/cl_nk_presenca.c` | `NKP_Enviar`, `CL_NkPresencaInit`, `CL_NkPresencaFrame`, `CL_NkPresencaShutdown` | Steam **presence** publisher: builds the "in game / map" payload and ships it to Android (`Android_NkPresencaPost`, `nkPresencaPost`) |
+| `engine/client/cl_nk_tranco.c` | `NK_Tranco_Linha`, `NK_Tranco_Init`, `NK_Tranco_Inicio`, `NK_Tranco_Fim`, `NK_Tranco_Shutdown` | **frame-hitch profiler**. Strings: `nk_tranco_log`, `nk_trancos.log`, `[t=%.2fs] tranco %.1f ms (%.0f fps ...)`, 30 s summaries. It is a stutter meter, not gameplay |
+| `engine/client/cl_nk_ttf.c` | `NK_TTF_LoadFile`, `NK_TTF_Resolver`, `NK_TTF_Reset`, `NK_TTF_Rasterizar`, `NK_TTF_AplicarNaFonte`, `NK_TTF_DrawChar`, `NK_TTF_Avanco`, `NK_TTF_Init` | **TrueType text** for the engine font subsystem (`hud_nk_ttf`, `*nk_ttf_%d`) |
+| `engine/client/parse/cl_nk_servidor.h` | `CL_NkServidorInit/Limpar`, `CL_NkLerDelta`, `CL_NkAplicarDelta`, `CL_NkMsgSync`, `CL_NkTrocaSom`, `CL_NkMsgSandboxCvar`, `CL_NkSandbox*`, `CL_NkPrintNclStrings_f` | **server-side protocol extensions**: delta strings, sandbox cvar policy with backup file (`nk_sandbox_backup.txt`), MOTD, per-map sound swap |
+| `engine/client/nk_auth/nk_ticket.cpp` | `NK_SetSeedSerial`, `NK_GenerateTicket` | **Steam auth ticket** generation (`NK_Sha256_32`, `NK_Rijndael256`, `nk_seed.txt`, `CL_NK_MarcaAparelho`) |
+| `engine/client/nk_auth/re_Rijndael.{cpp,h}` | crypto | AES/Rijndael used by the ticket |
+| `engine/client/nk_auth/re_sha2.{cpp,h}` | crypto | SHA-256 used by the ticket |
+
+`nk_seed.txt` / `CL_NK_MarcaAparelho` is device binding: the seed file is tied to the
+device, and a copied file is re-rolled ("veio de outro aparelho; sorteando um novo").
+
+### 1.2 Functions added inside stock engine files (108)
+
+`engine/client/vgui/vgui_draw.c` gains 41 functions — the whole **extended VGUI2 host
+ABI** used by `libvgui2_support`:
+
+* `VGUI_*Vgui2` (20): `UploadTextureFile`, `UploadTextureBGRA`, `UploadTextureBlockBGRA`,
+  `UpdateTextureWhole`, `DrawPolygon`, `SetupDrawingTextAdditive`, `PlaySound`,
+  `GetCursorPos`, `SetCursorPos`, `GetRenderer`, `GetUIScale`, `GetVideoMode`,
+  `GetVideoModesCount`, `GetVideoModeInfo`, `KeyForBind`, `KeyGetBinding`,
+  `KeyNumToString`, `KeyStringToKeyNum`, `ImageExists`, `EngineFree`
+* `VGui_*2` (17): `Startup2`, `Shutdown2`, `ActivateGameUI2`, `HideGameUI2`,
+  `ShowConsole2`, `HideConsole2`, `ClearConsole2`, `ConsolePrintf2`, `LoadingStarted2`,
+  `LoadingFinished2`, `StartProgressBar2`, `StopProgressBar2`, `AddServerToList2`,
+  `AddServerPlayersToList2`, `MouseMove2`, `NeedKeyboard2`, `SyncDownloadProgress`
+* `VGUI_*_f` (4): `Dummy_f`, `FullRestart_f`, `SetRenderer_f`, `SetVideoMode_f`
+
+Other stock files:
+
+| File | Added functions |
+|---|---|
+| `cl_main.c` | `CL_Avatar_Tick`, `CL_QueryPlayers_f`, `CL_UI_PlayersCallback`, `CL_SetPause_f`, `CL_Unpause_f`, `CL_NkResumeGame_f`, `CL_NkMotivoDesconexao`, `CL_NkTemMotivoDesconexao` |
+| `dll_int/cl_game.c` | `CL_ParseStatusOutput`, `CL_ParseSteamIDFromString`, `CL_ClearPlayerSteamIDs`, `Voice_GetSpeakingVolume` |
+| `dll_int/cl_gameui.c` | `UI_AddServerPlayersToList` |
+| `input/in_joy.c` | `Joy_NkFrame`, `Joy_NkDrawCursor`, `Joy_NkKeyEvent`, `Joy_NkHideTouch`, `Joy_NkPadConnected`, `Joy_NkPadDisconnected`, `Joy_NkPadEsc_f`, `Joy_NkToggleOSK`, `Joy_NkTouchUsed` |
+| `input/in_keys.c` | `Key_NkRepararBinds` |
+| `input/in_osk.c` | `OSK_IsActive` |
+| `input/in_touch.c` | `IN_TouchVGui2Frame`, `Touch_EditorInMenu` |
+| `sound/s_main.c` | `S_NkThreadMix` |
+| `sound/s_stream.c` | `S_NkEntrouNoJogo`, `S_NkMusicaDoServidor`, `S_NkTocandoMusicaDoServidor` |
+| `sound/voice.c` | `Voice_TweakStart/GetControl/SetControl/Active/SpeakingVolume`, `Voice_Diag_f` |
+| `soundlib/snd_mp3.c` | `FS_ReadMpg`, `FS_SeekMpg`, `NK_ReadMpgMem`, `NK_SeekMpgMem` |
+| `common/cmd.c` | `Cmd_NkUserconfigTirar_f` |
+| `common/host.c` | `Host_NkConfigMudou`, `Host_ProfLog` |
+| `common/http/net_http_xash.c` | `HTTP_RequestToMemory`, `HTTP_PostToMemory`, `HTTP_SubmitToMemory` |
+| `common/masterlist.c` | `NET_GetQueryLatencyMs` |
+| `common/mod_bmodel.c` | `NK_MaxClipNode16_r`, `NK_MaxClipNode32_r` |
+| `platform/android/android.c` | `Android_ShowMOTD`, `Android_CloseMOTD`, `Android_RestartGame`, `Android_NkPresencaPost` |
+| `platform/sdl2/joy_sdl2.c` | `Platform_Vibrate` |
+| `platform/sdl2/vid_sdl2.c` | `VID_NudgeCompositorRepaint` |
+| `server/sv_client.c` | `SV_SetPause_f`, `SV_Unpause_f`, `SV_Ack` |
+| `server/sv_cmds.c` | `SV_ServerSetPause_f`, `SV_ServerUnpause_f` |
+
+A handful of the remaining names (`CL_PlayCDTrack_f`, `SDL_main`,
+`wai_getExecutablePath`, `COM_CheckLibraryDirectDependency`) are probably ordinary drift
+between the reference build (`a4d4155-dirty`) and the pinned upstream (`f31b8c3b`), not
+NextClient work.
+
+### 1.3 Architectural consequence
+
+`libxash.so` now `DT_NEEDED` **`libstdc++.so`** (stock Xash is pure C) and contains C++
+crypto for the ticket. It also **dlopens `libvgui2_support.so`**:
+
+```
+"libvgui2_support.so"
+"Failed to load vgui2_support library: %s"
+"Failed to find InitAPI entry point in vgui2_support module"
+"InitAPI"
+```
+
+The engine owns the GL/2D side (`VGUI_UploadTexture*Vgui2`, `VGUI_DrawPolygonVgui2`, …) and
+hands those callbacks to the support module through `InitAPI`. This confirms
+`VGUI2_RENDERING.md`: `libvgui2` itself has no rasterizer.
+
+## 2. Engine filesystem — `libfilesystem_stdio.so`
+
+Stock everywhere except `filesystem/android.c`, which gains exactly three functions:
+
+```
+FS_AndroidAssetsIsGamePackage
+NK_AssetIndexDir
+NK_AssetResolve
+```
+
+That is the **APK asset index**: detecting whether the game payload is an Android package,
+and resolving paths into it. It is the code that makes the `assets/` tree in the CS16 APK
+readable as a game directory.
+
+## 3. Client — `libclient_android_arm64.so`
+
+213 stock files, **47 dev-only**, all under `cl_dll/nk/` (23 `.cpp` + 24 `.h`) — the HUD
+suite already documented in `HUD_AND_RADAR.md`.
+
+Only four hooks were added to stock files:
+
+| File | Added |
+|---|---|
+| `cl_dll/health.cpp` | `NkMsgFunc_HealthNEx` (health message through NextClient rendering) |
+| `cl_dll/hud/scoreboard.cpp` | `NkSpecQuebrar` (spectator scoreboard layout break) |
+| `cl_dll/view.cpp` | `V_CalcRefdefOriginal` (keeps the untouched view calc for weapon/recoil code) |
+| `game_shared/voice_status_hud.cpp` | `NkVoiceEnsureIcons` (voice icon atlas) |
+
+Exports confirm the suite is live: `NkStats_Init`, `NkVisao_Init`, `NkExtras_Init`,
+`NkControle_Draw/Key`, `NkMira_Quadro`, `NkStats_Morte`, ….
+
+Everything else in the client is the upstream `cs16-client` at `bb60674`.
+
+## 4. Menu — `libmenu_android_arm64.so`
+
+156 stock files; exactly five dev-only files:
+
+```
+3rdparty/mainui_cpp/menus/NkMenu.cpp
+3rdparty/mainui_cpp/menus/NkRadarSettings.cpp
+3rdparty/mainui_cpp/menus/NkCrosshairSettings.cpp
+3rdparty/mainui_cpp/menus/NkFeedSettings.cpp
+3rdparty/mainui_cpp/menus/NkChatSettings.cpp
+```
+
+Exported entry points: `UI_NkSettings_Menu`, `UI_NkRadar_Menu`, `UI_NkCrosshair_Menu`,
+`UI_NkFeed_Menu`, `UI_NkChat_Menu`, plus `CMenuNkChat`, `CMenuNkRadar`, … The rest of
+`mainui_cpp` is unmodified (the `menu_*_Precache/Shutdown` names are macro expansions, not
+new code).
+
+The engine's own menu (`libmenu.so` in the Xash APK) is **stock** — 147/147 files upstream.
+
+## 5. GameUI — `libGameUI.so`
+
+345 source paths resolve to public trees; the private part is:
+
+| Group | Files |
+|---|---|
+| `gameui/src/Account/` | `NkAccount`, `NkAvatares`, `NkAvatarSteam`, `NkHttp`, `NkJson` (5 `.cpp` + 4 `.h`) |
+| `gameui/src/GameUi/Nk*` | `NkAmigosBotao`, `NkAvisoPanel`, `NkCardServidorAmigo`, `NkConversaDialog`, `NkDesenho`, `NkPainelAmigos`, `NkPonte`, `NkRotuloQuebra` |
+| `gameui/src/GameUi/OptionsDialog/Nk*` | `NkCorHudPreview`, `NkHudCvares`, `NkJanelaFeed`, `NkJanelaRadar`, `NkLinhaSlider`, `NkLunetaPreview`, `NkMiraPreview`, `NkSeletorCor`, `NkSteamModo` |
+| `gameui/src/GameUi/OptionsDialog/OptionsSub*` | `Account`, `Hud`, `HudCrosshair`, `HudLuneta`, `HudMisc`, `HudNotices`, `HudRecoil`, `Touch` |
+| `gameui/src/GameUi/` | `FriendsDialog`, `ImageLib/BmpWin32Compat.h` |
+| `gameui/src/ServerBrowser/` | `GeoIPResolver` |
+| `engine_mini/include/next_engine_mini/` | `AvatarServiceInterface.h` |
+
+Note that `gameui/src/Browser/*` (the CEF main-menu browser) **is** public in the NextClient
+repo and was compiled into this library; CEF is not in `DT_NEEDED`, so it is loaded at
+runtime.
+
+Functions added to otherwise stock GameUI files (12):
+
+| File | Added |
+|---|---|
+| `GameUi/GameUi.cpp` | `NkGameUiProf`, `NkGameUiInfoValueForKey`, `NkTraceLigado`, `NkServidorAtual`, `NkServidorAleatorioIniciar`, `NkServidorAleatorioFrame` |
+| `GameUi/OptionsDialog/OptionsSubKeyboard.cpp` | `NkTraceKB` |
+| `GameUi/OptionsDialog/OptionsSubMultiplayer.cpp` | `NkAvatarDaSteam`, `NkNomeDaSteam`, `WriteAvatarTGA32` |
+| `ServerBrowser/DialogGameInfo.cpp` | `NkPlayersInfoValueForKey` |
+| `ServerBrowser/ServerBrowserDialog.cpp` | `NkInfoValueForKey` |
+
+`NkServidorAleatorio*` is the "random server" button; `WriteAvatarTGA32` writes a Steam
+avatar out as TGA for the scoreboard.
+
+## 6. Steam proxy — `libsteam_api.so`
+
+Only 19 files come from the public tree. The rest is his proxy:
+
+```
+steam_api_proxy/src/api_impl/NkVoice.cpp/.h
+steam_api_proxy/src/api_impl/SteamFriendsProxy.cpp/.h
+steam_api_proxy/src/api_impl/AvatarDownloader.h
+steam_api_proxy/src/api_impl/AvatarPublisher.h
+steam_api_proxy/src/api_impl/CustomAvatarStore.h
+steam_api_proxy/src/api_impl/SteamAppsProxy.h
+steam_api_proxy/src/api_impl/SteamUserProxy.h
+steam_api_proxy/src/api_impl/SteamUtilsProxy.h
+steam_api_proxy/src/api_impl/SteamGameServerProxy.h
+steam_api_proxy/src/api_impl/SteamBadge.h
+steam_api_proxy/src/api_impl/RevEmu2013Ticket.h
+steam_api_proxy/src/api_impl/re_Rijndael.cpp/.h
+steam_api_proxy/src/api_impl/re_sha2.cpp/.h
+steam_api_proxy/src/api_impl/Win32SyncCompat.h
+```
+
+Added to the public `SteamAPI.cpp`: `NextClient_IsRealSteam`, `NextClient_GetLocalSteamAvatar`,
+`NextClient_GetCurrentGameLanguage`, `NkUnwindCallback`, `NkWriteBacktrace`.
+
+It links `libcurl` (with the mbedTLS backend) and mbedTLS statically — that is where the
+14 MB come from.
+
+## 7. VGUI2 host — `libvgui2_support.so`
+
+Not part of any FWGS tree. Sources recorded in the binary:
+
+```
+3rdparty/vgui2_support/vgui_int.cpp
+3rdparty/vgui2_support/vgui_surf.cpp + vgui_surf.h
+3rdparty/vgui2_support/vgui2_surf.cpp
+3rdparty/vgui2_support/vgui2_gameui.cpp
+3rdparty/vgui2_support/vgui2_int.cpp
+3rdparty/vgui2_support/{input.cpp,input.h,surface.cpp,clip.cpp,support.h,vgui.h}
+3rdparty/vgui2_support_vgui2-dev/{include,src}   <- public: kungfulon/vgui2-dev
+3rdparty/freevgui/platform/xash3d-fwgs/...       <- public: FWGS/freevgui
+```
+
+It exports **1362** symbols (the whole `vgui::` control set), exports **only `InitAPI`** as an
+entry point, and is `dlopen`ed by the engine. It needs only `libdl/libm/libstdc++/libc`.
+The public `kungfulon/fwgs-vgui2-support` (2019) is the same code family and is the best
+starting point for reconstructing the five private files.
+
+## 8. VGUI2 — `libvgui2.so`
+
+91/91 sources are the SDK at `c9f95e6`; the only addition is
+`vgui2/surfacelib/StbFont.{cpp,h}` (plus `stb_truetype.h`). So the Android build really does
+use the stb font path, as `VGUI2_RENDERING.md` predicted. `DT_NEEDED` lists `libGLESv2.so`
+but the library imports **no** GL/EGL entry points — a declared-but-unused dependency.
+
+## 9. Stubs and stock libraries
+
+| Library | Conclusion |
+|---|---|
+| `libtier0.so` | 45 exports, matches the dev's `android_stubs` (rebuilt in `port/shims`) |
+| `libvstdlib.so` | 428 exports, rebuilt in `port/shims` |
+| `libyapb_android_arm64.so` | stock `yapb` at `4967a22`, no additions |
+| `libcs_android_arm64.so` | stripped Regamedll build, exports 9010 symbols, no NK identifiers |
+| `libmenu.so` (Xash APK) | stock `FWGS/mainui` at `a247761` |
+| `libref_*`, `libSDL2.so` | stock third-party builds |
+
+## 10. What this adds to the port plan
+
+The earlier 12-unit list is still right, but unit 3 (host surface) is now known to be **5
+files copied from a public sibling project**, not a from-scratch rewrite, and there is a new
+unit: **engine patches**.
+
+1. `vgui2` + `surfacelib` + `tier1/tier2` — unchanged (SDK `c9f95e6` + `StbFont`).
+2. `packages/gameplay` etc. — unchanged.
+3. host surface — port `kungfulon/fwgs-vgui2-support` to the five `vgui2_support/*.cpp`
+   names and the `InitAPI` ABI the engine expects.
+4. `engine_mini` + `gameui` — unchanged.
+5. **NEW: engine patch set** — 9 NK sources, the 41 `vgui_draw.c` host functions, the
+   Android/MOTD/presence hooks, `filesystem/android.c` asset index, `nk_auth` ticket.
+6. assets — the APK inventory (addons/yapb, deathnotice/radar art, platform DBs, titles).
+
+The exact per-library raw output used here is in `docs/evidence/`:
+
+```
+libxash_dev_files.txt / libxash_added_symbols.txt
+libfilesystem_dev_files.txt / libfilesystem_added_symbols.txt
+libclient_dev_files.txt / libclient_added_symbols.txt
+libmenu_dev_files.txt / libmenu_added_symbols.txt
+libsteam_api_dev_files.txt / libsteam_api_added_symbols.txt
+libGameUI_dev_files.txt / libGameUI_added_symbols.txt
+libvgui2_dev_files.txt
+libvgui2_support_dev_files.txt
+```

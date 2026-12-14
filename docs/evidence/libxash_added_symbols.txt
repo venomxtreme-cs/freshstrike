@@ -1,0 +1,137 @@
+﻿libxash.so: 384 files with definitions
+  engine/client/cl_cmds.c  (1/8 defined names absent upstream)
+      + CL_PlayCDTrack_f
+  engine/client/cl_main.c  (8/65 defined names absent upstream)
+      + CL_Avatar_Tick
+      + CL_NkMotivoDesconexao
+      + CL_NkResumeGame_f
+      + CL_NkTemMotivoDesconexao
+      + CL_QueryPlayers_f
+      + CL_SetPause_f
+      + CL_UI_PlayersCallback
+      + CL_Unpause_f
+  engine/client/console.c  (2/33 defined names absent upstream)
+      + Con_HideConsole_f
+      + Con_ShowConsole_f
+  engine/client/dll_int/cl_game.c  (4/159 defined names absent upstream)
+      + CL_ClearPlayerSteamIDs
+      + CL_ParseStatusOutput
+      + CL_ParseSteamIDFromString
+      + Voice_GetSpeakingVolume
+  engine/client/dll_int/cl_gameui.c  (1/86 defined names absent upstream)
+      + UI_AddServerPlayersToList
+  engine/client/input/in_joy.c  (9/18 defined names absent upstream)
+      + Joy_NkDrawCursor
+      + Joy_NkFrame
+      + Joy_NkHideTouch
+      + Joy_NkKeyEvent
+      + Joy_NkPadConnected
+      + Joy_NkPadDisconnected
+      + Joy_NkPadEsc_f
+      + Joy_NkToggleOSK
+      + Joy_NkTouchUsed
+  engine/client/input/in_keys.c  (1/18 defined names absent upstream)
+      + Key_NkRepararBinds
+  engine/client/input/in_osk.c  (1/5 defined names absent upstream)
+      + OSK_IsActive
+  engine/client/input/in_touch.c  (2/42 defined names absent upstream)
+      + IN_TouchVGui2Frame
+      + Touch_EditorInMenu
+  engine/client/sound/s_main.c  (1/35 defined names absent upstream)
+      + S_NkThreadMix
+  engine/client/sound/s_stream.c  (3/11 defined names absent upstream)
+      + S_NkEntrouNoJogo
+      + S_NkMusicaDoServidor
+      + S_NkTocandoMusicaDoServidor
+  engine/client/sound/voice.c  (6/18 defined names absent upstream)
+      + Voice_Diag_f
+      + Voice_TweakActive
+      + Voice_TweakGetControl
+      + Voice_TweakSetControl
+      + Voice_TweakSpeakingVolume
+      + Voice_TweakStart
+  engine/client/soundlib/snd_mp3.c  (4/11 defined names absent upstream)
+      + FS_ReadMpg
+      + FS_SeekMpg
+      + NK_ReadMpgMem
+      + NK_SeekMpgMem
+  engine/client/vgui/vgui_draw.c  (41/72 defined names absent upstream)
+      + VGUI_DrawPolygonVgui2
+      + VGUI_Dummy_f
+      + VGUI_EngineFreeVgui2
+      + VGUI_FullRestart_f
+      + VGUI_GetCursorPosVgui2
+      + VGUI_GetRendererVgui2
+      + VGUI_GetUIScaleVgui2
+      + VGUI_GetVideoModeInfoVgui2
+      + VGUI_GetVideoModeVgui2
+      + VGUI_GetVideoModesCountVgui2
+      + VGUI_ImageExists
+      + VGUI_KeyForBindVgui2
+      + VGUI_KeyGetBindingVgui2
+      + VGUI_KeyNumToStringVgui2
+      + VGUI_KeyStringToKeyNumVgui2
+      + VGUI_PlaySoundVgui2
+      + VGUI_SetCursorPosVgui2
+      + VGUI_SetRenderer_f
+      + VGUI_SetVideoMode_f
+      + VGUI_SetupDrawingTextAdditiveVgui2
+      + VGUI_UpdateTextureWhole
+      + VGUI_UploadTextureBGRAVgui2
+      + VGUI_UploadTextureBlockBGRAVgui2
+      + VGUI_UploadTextureFileVgui2
+      + VGui_ActivateGameUI2
+      + VGui_AddServerPlayersToList2
+      + VGui_AddServerToList2
+      + VGui_ClearConsole2
+      + VGui_ConsolePrintf2
+      + VGui_HideConsole2
+      + VGui_HideGameUI2
+      + VGui_LoadingFinished2
+      + VGui_LoadingStarted2
+      + VGui_MouseMove2
+      + VGui_NeedKeyboard2
+      + VGui_ShowConsole2
+      + VGui_Shutdown2
+      + VGui_StartProgressBar2
+      + VGui_Startup2
+      + VGui_StopProgressBar2
+      + VGui_SyncDownloadProgress
+  engine/common/cmd.c  (1/35 defined names absent upstream)
+      + Cmd_NkUserconfigTirar_f
+  engine/common/host.c  (2/17 defined names absent upstream)
+      + Host_NkConfigMudou
+      + Host_ProfLog
+  engine/common/http/net_http_xash.c  (3/30 defined names absent upstream)
+      + HTTP_PostToMemory
+      + HTTP_RequestToMemory
+      + HTTP_SubmitToMemory
+  engine/common/launcher.c  (1/2 defined names absent upstream)
+      + SDL_main
+  engine/common/masterlist.c  (1/17 defined names absent upstream)
+      + NET_GetQueryLatencyMs
+  engine/common/mod_bmodel.c  (2/25 defined names absent upstream)
+      + NK_MaxClipNode16_r
+      + NK_MaxClipNode32_r
+  engine/common/whereami.c  (2/2 defined names absent upstream)
+      + wai_getExecutablePath
+      + wai_getModulePath
+  engine/platform/android/android.c  (4/10 defined names absent upstream)
+      + Android_CloseMOTD
+      + Android_NkPresencaPost
+      + Android_RestartGame
+      + Android_ShowMOTD
+  engine/platform/posix/lib_posix.c  (1/5 defined names absent upstream)
+      + COM_CheckLibraryDirectDependency
+  engine/platform/sdl2/joy_sdl2.c  (1/5 defined names absent upstream)
+      + Platform_Vibrate
+  engine/platform/sdl2/vid_sdl2.c  (1/22 defined names absent upstream)
+      + VID_NudgeCompositorRepaint
+  engine/server/sv_client.c  (3/49 defined names absent upstream)
+      + SV_Ack
+      + SV_SetPause_f
+      + SV_Unpause_f
+  engine/server/sv_cmds.c  (2/40 defined names absent upstream)
+      + SV_ServerSetPause_f
+      + SV_ServerUnpause_f
+total: 108 symbols absent from upstream text across 27 stock files

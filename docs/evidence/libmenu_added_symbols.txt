@@ -1,0 +1,114 @@
+﻿libmenu_android_arm64.so: 68 files with definitions
+  3rdparty/mainui_cpp/MenuStrings.cpp  (1/10 defined names absent upstream)
+      + UI_EnsureCustomStrings
+  3rdparty/mainui_cpp/menus/AdvancedControls.cpp  (2/3 defined names absent upstream)
+      + menu_advcontrols_Precache
+      + menu_advcontrols_Shutdown
+  3rdparty/mainui_cpp/menus/Audio.cpp  (2/3 defined names absent upstream)
+      + menu_audio_Precache
+      + menu_audio_Shutdown
+  3rdparty/mainui_cpp/menus/Configuration.cpp  (2/3 defined names absent upstream)
+      + menu_options_Precache
+      + menu_options_Shutdown
+  3rdparty/mainui_cpp/menus/ConnectionProgress.cpp  (2/7 defined names absent upstream)
+      + menu_connectionprogress_Precache
+      + menu_connectionprogress_Shutdown
+  3rdparty/mainui_cpp/menus/ConnectionWarning.cpp  (2/3 defined names absent upstream)
+      + menu_connectionwarning_Precache
+      + menu_connectionwarning_Shutdown
+  3rdparty/mainui_cpp/menus/Controls.cpp  (2/3 defined names absent upstream)
+      + menu_controls_Precache
+      + menu_controls_Shutdown
+  3rdparty/mainui_cpp/menus/CreateGame.cpp  (2/3 defined names absent upstream)
+      + menu_creategame_Precache
+      + menu_creategame_Shutdown
+  3rdparty/mainui_cpp/menus/Credits.cpp  (2/4 defined names absent upstream)
+      + menu_credits_Precache
+      + menu_credits_Shutdown
+  3rdparty/mainui_cpp/menus/Crosshair.cpp  (2/3 defined names absent upstream)
+      + menu_crosshair_Precache
+      + menu_crosshair_Shutdown
+  3rdparty/mainui_cpp/menus/CustomGame.cpp  (2/3 defined names absent upstream)
+      + menu_customgame_Precache
+      + menu_customgame_Shutdown
+  3rdparty/mainui_cpp/menus/FileDialog.cpp  (2/3 defined names absent upstream)
+      + menu_filedialog_Precache
+      + menu_filedialog_Shutdown
+  3rdparty/mainui_cpp/menus/GameOptions.cpp  (2/3 defined names absent upstream)
+      + menu_gameoptions_Precache
+      + menu_gameoptions_Shutdown
+  3rdparty/mainui_cpp/menus/Gamepad.cpp  (2/3 defined names absent upstream)
+      + menu_gamepad_Precache
+      + menu_gamepad_Shutdown
+  3rdparty/mainui_cpp/menus/Gyro.cpp  (2/5 defined names absent upstream)
+      + menu_gyro_Precache
+      + menu_gyro_Shutdown
+  3rdparty/mainui_cpp/menus/InputDevices.cpp  (2/3 defined names absent upstream)
+      + menu_inputdevices_Precache
+      + menu_inputdevices_Shutdown
+  3rdparty/mainui_cpp/menus/Main.cpp  (2/3 defined names absent upstream)
+      + menu_main_Precache
+      + menu_main_Shutdown
+  3rdparty/mainui_cpp/menus/Multiplayer.cpp  (2/3 defined names absent upstream)
+      + menu_multiplayer_Precache
+      + menu_multiplayer_Shutdown
+  3rdparty/mainui_cpp/menus/NewGame.cpp  (2/3 defined names absent upstream)
+      + menu_newgame_Precache
+      + menu_newgame_Shutdown
+  3rdparty/mainui_cpp/menus/PlayerIntroduceDialog.cpp  (2/3 defined names absent upstream)
+      + menu_playerintroducedialog_Precache
+      + menu_playerintroducedialog_Shutdown
+  3rdparty/mainui_cpp/menus/PlayerSetup.cpp  (2/3 defined names absent upstream)
+      + menu_playersetup_Precache
+      + menu_playersetup_Shutdown
+  3rdparty/mainui_cpp/menus/SaveLoad.cpp  (2/3 defined names absent upstream)
+      + menu_saveload_Precache
+      + menu_saveload_Shutdown
+  3rdparty/mainui_cpp/menus/ServerBrowser.cpp  (2/5 defined names absent upstream)
+      + menu_internetgames_Precache
+      + menu_internetgames_Shutdown
+  3rdparty/mainui_cpp/menus/ServerInfo.cpp  (2/3 defined names absent upstream)
+      + menu_serverinfo_Precache
+      + menu_serverinfo_Shutdown
+  3rdparty/mainui_cpp/menus/Touch.cpp  (2/3 defined names absent upstream)
+      + menu_touch_Precache
+      + menu_touch_Shutdown
+  3rdparty/mainui_cpp/menus/TouchButtons.cpp  (2/4 defined names absent upstream)
+      + menu_touchbuttons_Precache
+      + menu_touchbuttons_Shutdown
+  3rdparty/mainui_cpp/menus/TouchEdit.cpp  (2/3 defined names absent upstream)
+      + menu_touchedit_Precache
+      + menu_touchedit_Shutdown
+  3rdparty/mainui_cpp/menus/TouchOptions.cpp  (2/3 defined names absent upstream)
+      + menu_touchoptions_Precache
+      + menu_touchoptions_Shutdown
+  3rdparty/mainui_cpp/menus/Video.cpp  (2/3 defined names absent upstream)
+      + menu_video_Precache
+      + menu_video_Shutdown
+  3rdparty/mainui_cpp/menus/VideoModes.cpp  (2/3 defined names absent upstream)
+      + menu_vidmodes_Precache
+      + menu_vidmodes_Shutdown
+  3rdparty/mainui_cpp/menus/VideoOptions.cpp  (2/3 defined names absent upstream)
+      + menu_vidoptions_Precache
+      + menu_vidoptions_Shutdown
+  3rdparty/mainui_cpp/menus/Zoo.cpp  (2/3 defined names absent upstream)
+      + menu_zoo_Precache
+      + menu_zoo_Shutdown
+  3rdparty/mainui_cpp/menus/client/BuyMenu.cpp  (9/24 defined names absent upstream)
+      + Menu_Show<CClientItemCTMenu>
+      + Menu_Show<CClientItemTMenu>
+      + Menu_Show<CClientMachineGunsMenu>
+      + Menu_Show<CClientPistolsCTMenu>
+      + Menu_Show<CClientPistolsTMenu>
+      + Menu_Show<CClientRiflesCTMenu>
+      + Menu_Show<CClientRiflesTMenu>
+      + Menu_Show<CClientSubMachineGunsCTMenu>
+      + Menu_Show<CClientSubMachineGunsTMenu>
+  3rdparty/mainui_cpp/menus/dynamic/ScriptMenu.cpp  (4/16 defined names absent upstream)
+      + menu_serveroptions_Precache
+      + menu_serveroptions_Shutdown
+      + menu_useroptions_Precache
+      + menu_useroptions_Shutdown
+  3rdparty/mainui_cpp/udll_int.cpp  (1/3 defined names absent upstream)
+      + __CreateCGameMenuExportsIGameMenuExports_interface
+total: 77 symbols absent from upstream text across 35 stock files

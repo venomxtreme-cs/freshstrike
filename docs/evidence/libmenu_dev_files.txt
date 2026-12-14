@@ -1,0 +1,6 @@
+﻿libmenu_android_arm64.so.txt: 156 stock, 5 dev-only, 19 in un-fetched submodule
+    DEV  3rdparty/mainui_cpp/menus/NkChatSettings.cpp
+    DEV  3rdparty/mainui_cpp/menus/NkCrosshairSettings.cpp
+    DEV  3rdparty/mainui_cpp/menus/NkFeedSettings.cpp
+    DEV  3rdparty/mainui_cpp/menus/NkMenu.cpp
+    DEV  3rdparty/mainui_cpp/menus/NkRadarSettings.cpp

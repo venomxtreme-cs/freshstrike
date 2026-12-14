@@ -9,6 +9,8 @@ Android, the same way the `CS16Client 1.35` + `Xash3D FWGS 0.21-a4d4155` pair do
 docs/
   GAMEUI_IN_XASH.md      how the three layers fit + exact call order + failure table
   MODULE_MATRIX.md       EVERY module the dev shipped, with per-module evidence/status
+  LIB_MODIFICATIONS.md   per-library binary audit: what he changed inside each .so
+  APK_CONTENTS.md        every data file added to the two APKs (assets, configs, dex)
   HUD_AND_RADAR.md       the cl_dll/nk HUD suite + the NextClient menu pages + NkVoice
   NEXTCLIENT_PATCHES.md  the changes NextClient needs for Xash/Android
   OTHER_MODULES.md       libmenu vs legacy VGUI1 vs the rest of the NextClient modules

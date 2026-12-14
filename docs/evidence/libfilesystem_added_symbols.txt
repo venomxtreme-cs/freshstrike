@@ -1,0 +1,6 @@
+﻿libfilesystem_stdio.so: 27 files with definitions
+  filesystem/android.c  (3/13 defined names absent upstream)
+      + FS_AndroidAssetsIsGamePackage
+      + NK_AssetIndexDir
+      + NK_AssetResolve
+total: 3 symbols absent from upstream text across 1 stock files

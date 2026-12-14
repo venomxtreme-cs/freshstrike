@@ -129,6 +129,13 @@ NextClient history never contained them):
 
 Everything else in the tables above compiles from the pinned submodules.
 
+The binary audit behind these claims — which stock files were *patched*, not just which
+files are missing — is in `LIB_MODIFICATIONS.md`, with the raw per-library output under
+`docs/evidence/`. Short version: `libxash.so` has 108 added functions in 27 stock files and
+9 new sources; `libclient` has 4 hooks; `libmenu_android` has 5 new menu files; `libGameUI`
+has 12 hooks; `libfilesystem_stdio` has 3; `libyapb`, the engine menu, the renderers and SDL
+are untouched.
+
 ---
 
 ## 3. Interfaces the shipped build exports / consumes
