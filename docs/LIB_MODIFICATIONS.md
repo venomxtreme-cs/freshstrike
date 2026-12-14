@@ -285,18 +285,40 @@ but the library imports **no** GL/EGL entry points — a declared-but-unused dep
 
 ## 10. What this adds to the port plan
 
-The earlier 12-unit list is still right, but unit 3 (host surface) is now known to be **5
-files copied from a public sibling project**, not a from-scratch rewrite, and there is a new
-unit: **engine patches**.
+The earlier 12-unit list is still right, but unit 3 (host surface) is now known to be **6
+private files of glue over two public projects**, not a rewrite, and there is a new unit:
+**engine patches**. Exact file counts from the audit:
 
-1. `vgui2` + `surfacelib` + `tier1/tier2` — unchanged (SDK `c9f95e6` + `StbFont`).
-2. `packages/gameplay` etc. — unchanged.
-3. host surface — port `kungfulon/fwgs-vgui2-support` to the five `vgui2_support/*.cpp`
-   names and the `InitAPI` ABI the engine expects.
-4. `engine_mini` + `gameui` — unchanged.
-5. **NEW: engine patch set** — 9 NK sources, the 41 `vgui_draw.c` host functions, the
-   Android/MOTD/presence hooks, `filesystem/android.c` asset index, `nk_auth` ticket.
-6. assets — the APK inventory (addons/yapb, deathnotice/radar art, platform DBs, titles).
+| Work package | New files | Stock files to patch | Status |
+|---|---|---|---|
+| vgui2 + `StbFont` | 2 | 0 | open |
+| packages/gameplay, nitro_utils, TaskCoro, data_* | 0 | 0 | open |
+| host surface (`3rdparty/vgui2_support`) | **6** | 0 | open |
+| engine_mini adapter | 2 | 0 | open |
+| gameui main body (Browser is public) | 0 | 5 | open |
+| steam proxy base | 0 | 0 | open |
+| **engine patch set** | **9** | **27** | open |
+| filesystem asset index | 0 | 1 | open |
+| engine loader (`port/engine`) | 0 | 0 | **done** |
+| tier0 / vstdlib shims | 0 | 0 | **done** |
+| Account (`gameui/src/Account`) | 9 | 0 | open |
+| steam proxy private (friends/avatar/voice/ticket) | 18 | 0 | open |
+| `cl_dll/nk` HUD suite | 47 | 4 hooks | open |
+| `mainui_cpp` `Nk*` pages | 5 | 0 | open |
+| assets (copy from APK) | 0 | 0 | open |
+
+Totals: **98 new private files** + **37 stock files patched**. Minimum for a first launch:
+host 6 + engine_mini 2 + engine `vgui_draw` 1 (+ hooks) + filesystem 1 + a 1-file Account
+stub ≈ **11 files**, with the public `freevgui` + `vgui2-dev` trees doing the heavy lifting
+inside the host.
+
+Which public projects cover what inside the host:
+
+| Host piece | Comes from |
+|---|---|
+| `clip.cpp`, `input.cpp`, `input.h`, `surface.cpp`, `support.h`, `vgui.h` | `FWGS/freevgui` → `platform/xash3d-fwgs/` + root (public) |
+| `vgui::*` controls, Panel, KeyValues, interfaces | `kungfulon/vgui2-dev` (already a submodule) |
+| `vgui_int.cpp`, `vgui_surf.cpp/.h`, `vgui2_surf.cpp`, `vgui2_gameui.cpp`, `vgui2_int.cpp` | **private**, must be ported |
 
 The exact per-library raw output used here is in `docs/evidence/`:
 
