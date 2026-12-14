@@ -1,0 +1,106 @@
+# freshstrike — NextClient GameUI on Xash3D (Android)
+
+Private port of the **NextClient GameUI/VGUI2 stack** onto **Xash3D FWGS**, rebuilt for
+Android, the same way the `CS16Client 1.35` + `Xash3D FWGS 0.21-a4d4155` pair does it.
+
+## What this repo contains
+
+```
+docs/
+  GAMEUI_IN_XASH.md      how the three layers fit + exact call order + failure table
+  NEXTCLIENT_PATCHES.md  the changes NextClient needs for Xash/Android
+  OTHER_MODULES.md       libmenu vs legacy VGUI1 vs the rest of the NextClient modules
+port/
+  engine/                engine-side loader (vgui2_host.h/.c) + integration steps
+  vgui2_support/         the GameUI host library (InitAPI, module loading, GameUI007)
+  shims/                 tier0 / vstdlib Android shims (implemented, see docs/OTHER_MODULES.md)
+upstream/                (git submodules, pinned - see docs/SOURCE_PINS.md)
+  NextClient             @ 1b0c7bd   GameUI / VGUI2 / Nitro / Steam proxy
+  cs16-client            @ bb60674   game modules + Android host
+  xash3d-fwgs            @ f31b8c3   engine (reference build was a4d4155-dirty, not public)
+```
+
+Upstream sources are **submodules**, so your changes stay in this repo:
+
+```
+upstream/cs16-client    clean upstream  + overlay/cs16-client/
+upstream/xash3d-fwgs    clean upstream  + overlay/xash3d-fwgs/
+upstream/NextClient     clean upstream  + overlay/NextClient/
+```
+
+Apply overlays with `scripts/apply_overlay.ps1` (copies files, keeps upstream pristine so you
+can `git -C upstream/... checkout .` at any time).
+
+## Two tracks
+
+**Track A — binary reuse (get it running first).**
+Ship the five GameUI libraries + the host from the reference APK, add only the engine loader.
+Proves your engine/env/assets are correct before any C++ porting. See
+`docs/GAMEUI_IN_XASH.md` §0.
+
+**Track B — own build (the actual port).**
+Build, in this order, each one independently testable:
+
+1. `libtier0.so` / `libvstdlib.so` shims
+2. `vgui2` on GLES2 (`SurfaceNext`/`SchemeNext`)
+3. `gameui` + `engine_mini` bound to Xash `cl_enginefuncs_s` (`EngineMini009`)
+4. `nitro_api` / `steam_api_proxy`
+5. `vgui2_support` (this repo, `port/vgui2_support`)
+6. engine patch (this repo, `port/engine`) + assets
+
+## Runtime contract (must match)
+
+```
+XASH3D_BASEDIR     → <basedir>/nextclient_gameui.log      (host writes diagnostics)
+XASH3D_GAMELIBDIR  → libGameUI.so, libvgui2.so, libtier0.so,
+                     libvstdlib.so, libsteam_api.so, libfilesystem_stdio.so
+```
+
+The host preloads those with `RTLD_GLOBAL` precisely because they can live in another APK's
+library directory.
+
+## Build the host library
+
+```bash
+cmake -B build-arm64 -S port \
+  -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-21 -DCMAKE_BUILD_TYPE=Release
+cmake --build build-arm64        # -> libvgui2_support.so
+```
+
+## Repo location and cloning
+
+Already created and pushed:
+
+```
+https://github.com/venomxtreme-cs/freshstrike-private   (private)
+```
+
+```bash
+git clone https://github.com/venomxtreme-cs/freshstrike-private
+cd freshstrike-private
+git submodule update --init --recursive      # brings in the three pinned upstreams
+```
+
+(The GitHub account that owns the token here is `venomxtreme-cs`; `itsmoha21` does not exist.
+If you move the repo, only the remote URL changes.)
+
+### How the upstreams were imported without cloning them first
+
+Submodule pointers can be written straight into the index, so a huge clone is not needed:
+
+```bash
+git update-index --add --cacheinfo 160000,<full-sha>,upstream/<name>
+git commit -m "import upstreams"
+```
+
+Exact SHAs, dates and the engine-commit caveat are in [`docs/SOURCE_PINS.md`](docs/SOURCE_PINS.md).
+
+## Licensing / attribution
+
+- Xash3D FWGS is GPLv3; cs16-client is GPLv2; NextClient asks that any client built on it
+  use a **distinct name** (this repo is "freshstrike", so that is satisfied).
+- The reference APK's `libvgui2_support.so` and `libtier0/libvstdlib` shims are someone
+  else's build: fine for local testing, not for redistribution.
+- Do not ship Valve assets; `resource/`, `gfx/vgui2/` come from the game / NextClient
+  assets and must be handled accordingly.

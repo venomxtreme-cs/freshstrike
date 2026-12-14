@@ -1,0 +1,31 @@
+# build output
+build/
+build-*/
+out/
+.cxx/
+.gradle/
+local.properties
+
+# overlay trees are tracked; anything generated inside an upstream checkout is not
+upstream/*/build*/
+upstream/*/.cxx/
+upstream/*/android/.gradle/
+
+# reference binaries / extracted apk content (local only, never commit)
+reference/
+*.apk
+*.so
+*.a
+*.o
+*.dll
+*.dylib
+*.log
+
+# editors / os
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+Thumbs.db
+.DS_Store

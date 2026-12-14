@@ -1,0 +1,48 @@
+cmake_minimum_required(VERSION 3.21)
+project(freshstrike_port CXX)
+
+# Builds the pieces that live in THIS repo (not the upstream trees).
+# Engine-side code (port/engine/*.c) is compiled inside the xash3d-fwgs subtree.
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+# ---------------------------------------------------------------------------
+# GameUI host
+# ---------------------------------------------------------------------------
+add_library(vgui2_support SHARED
+    vgui2_support/src/vgui2_startup.cpp
+)
+
+target_include_directories(vgui2_support PRIVATE
+    engine
+    vgui2_support/src
+)
+
+target_compile_options(vgui2_support PRIVATE -fno-exceptions -fno-rtti -Wall)
+target_link_libraries(vgui2_support PRIVATE dl log)
+
+set_target_properties(vgui2_support PROPERTIES
+    PREFIX "lib"
+    OUTPUT_NAME "vgui2_support"
+)
+
+# ---------------------------------------------------------------------------
+# tier0 / vstdlib shims
+#
+# These are NOT public code: the reference build has
+#   android_stubs/tier0/tier0_android.cpp
+#   android_stubs/vstdlib/vstdlib_android.cpp
+# inside the ncl-hl1-source-sdk fork. Put your implementation in
+# port/shims/tier0/ and port/shims/vstdlib/ and they are picked up here.
+# See docs/OTHER_MODULES.md for the required exports and the DWARF command
+# that gives you exact prototypes.
+# ---------------------------------------------------------------------------
+foreach(shim tier0 vstdlib)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/shims/${shim}/CMakeLists.txt")
+        add_subdirectory(shims/${shim})
+    else()
+        message(STATUS "shims/${shim}: not present yet (see docs/OTHER_MODULES.md)")
+    endif()
+endforeach()

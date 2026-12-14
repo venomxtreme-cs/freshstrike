@@ -1,0 +1,12 @@
+# normalize line endings; Android/NDK toolchain and CMake expect LF
+* text=auto eol=lf
+
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.so binary
+*.apk binary
+*.a binary
+*.png binary
+*.jpg binary

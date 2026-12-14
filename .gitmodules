@@ -1,0 +1,10 @@
+[submodule "upstream/NextClient"]
+	path = upstream/NextClient
+	url = https://github.com/CS-NextClient/NextClient.git
+	branch = main
+[submodule "upstream/cs16-client"]
+	path = upstream/cs16-client
+	url = https://github.com/Velaron/cs16-client.git
+[submodule "upstream/xash3d-fwgs"]
+	path = upstream/xash3d-fwgs
+	url = https://github.com/FWGS/xash3d-fwgs.git
