@@ -46,6 +46,16 @@ cloning them first:
 git update-index --add --cacheinfo 160000,<sha>,upstream/<name>
 ```
 
+Because the directories are not checked out, a later `git add -A` marks them deleted and
+drops the gitlinks. After any `git add -A`, run `tools/pin_submodules.ps1`, which rewrites
+the three entries from the table above:
+
+```powershell
+.\tools\pin_submodules.ps1
+git commit -m "..."
+git submodule status      # must list all three with the pinned SHAs
+```
+
 On a fresh clone:
 
 ```bash

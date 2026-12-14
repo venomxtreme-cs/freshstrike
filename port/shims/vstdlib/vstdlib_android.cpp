@@ -32,10 +32,8 @@
 #include <vector>
 
 // ---------------------------------------------------------------------------
-// tier0 symbols this shim re-exports in the reference build
+// logging (kept dependency-free: vstdlib must not require libtier0 at load time)
 // ---------------------------------------------------------------------------
-
-extern "C" void Msg( const char *fmt, ... );
 
 static void NkVstdLog( const char *fmt, ... )
 {
@@ -44,7 +42,8 @@ static void NkVstdLog( const char *fmt, ... )
 	va_start( ap, fmt );
 	vsnprintf( buf, sizeof( buf ), fmt, ap );
 	va_end( ap );
-	Msg( "%s", buf );
+	fputs( buf, stderr );
+	fflush( stderr );
 }
 
 // ---------------------------------------------------------------------------

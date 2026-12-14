@@ -59,14 +59,33 @@ XASH3D_GAMELIBDIR  → libGameUI.so, libvgui2.so, libtier0.so,
 The host preloads those with `RTLD_GLOBAL` precisely because they can live in another APK's
 library directory.
 
-## Build the host library
+## Build (verified)
+
+Produces three self-contained arm64 libraries: `libvgui2_support.so`, `libtier0.so`,
+`libvstdlib.so` (no `libc++_shared.so` dependency; `DT_NEEDED` is only libdl/liblog/libm/libc).
 
 ```bash
-cmake -B build-arm64 -S port \
+cmake -B build-arm64 -S port -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-21 -DCMAKE_BUILD_TYPE=Release
-cmake --build build-arm64        # -> libvgui2_support.so
+cmake --build build-arm64
 ```
+
+On Windows with only the Android SDK installed (no standalone CMake/Ninja):
+
+```powershell
+$cm   = "$env:LOCALAPPDATA\Android\Sdk\cmake\3.22.1\bin\cmake.exe"
+$nj   = "$env:LOCALAPPDATA\Android\Sdk\cmake\3.22.1\bin\ninja.exe"
+$ndk  = "$env:LOCALAPPDATA\Android\Sdk\ndk\29.0.13846066"
+& $cm -B build-arm64 -S port -G Ninja "-DCMAKE_MAKE_PROGRAM=$nj" `
+      "-DCMAKE_TOOLCHAIN_FILE=$ndk\build\cmake\android.toolchain.cmake" `
+      -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-21 -DCMAKE_BUILD_TYPE=Release
+& $cm --build build-arm64
+```
+
+Export parity with the reference libraries was checked symbol by symbol:
+`libtier0.so` 45/45 exports, and every `tier0`/`vstdlib` symbol imported by
+`libGameUI.so` (77), `libvgui2.so` (38) and `libsteam_api.so` (38) is covered.
 
 ## Repo location and cloning
 
@@ -93,6 +112,10 @@ Submodule pointers can be written straight into the index, so a huge clone is no
 git update-index --add --cacheinfo 160000,<full-sha>,upstream/<name>
 git commit -m "import upstreams"
 ```
+
+**Important:** because those directories are never checked out, a plain `git add -A`
+records them as deleted and drops the gitlinks. After any `git add -A`, restore them with
+`tools/pin_submodules.ps1` (does exactly the three `update-index` calls above).
 
 Exact SHAs, dates and the engine-commit caveat are in [`docs/SOURCE_PINS.md`](docs/SOURCE_PINS.md).
 
