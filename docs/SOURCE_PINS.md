@@ -1,20 +1,40 @@
 # Upstream pins
 
-The three trees this port is built on are git submodules under `upstream/`, pinned to
-exact commits. Rebuilding at these pins reproduces the reference APKs (except the engine
-commit, see the note at the bottom).
+The trees this port is built on are git submodules under `upstream/`, pinned to exact
+commits. Rebuilding at these pins reproduces the reference APKs' sources (except the engine
+commit and the never-published parts, see below).
 
 | Submodule | URL | Pin | Date | Why this one |
 |---|---|---|---|---|
-| `upstream/NextClient` | `https://github.com/venomxtreme-cs/NextClient` (your fork of `CS-NextClient/NextClient`) | `1b0c7bd4593ea7e59479b584c47c8cf6939ed3f4` | 2026-12-12 | `main` tip at extraction time; exports `GameUI007` / `GameUINext004` / `ServerBrowserEx001`, matches the shipped `libGameUI.so` interface set |
+| `upstream/NextClient` | `https://github.com/venomxtreme-cs/NextClient` (your fork of `CS-NextClient/NextClient`) | `1b0c7bd4593ea7e59479b584c47c8cf6939ed3f4` | 2026-12-12 | `main` tip at extraction time; GameUI 2.4.0, `GameUINext004` / `ServerBrowserEx001` |
+| `upstream/NclNitroApi` | `https://github.com/CS-NextClient/NclNitroApi` | `ea8b002773d7d7e5c8362c6ba791b1aec460f78e` | 2026-10-03 | the Nitro account/backend repo the dev's tree used; its `dep/` pins the SDK below |
+| `upstream/ncl-hl1-source-sdk` | `https://github.com/CS-NextClient/ncl-hl1-source-sdk` | `c9f95e6f91f67d79002a79df13244a7538ab799f` | — | **the SDK commit the reference APK was built from** (gitlink recorded in NclNitroApi). vgui2 / tier1 / tier2 / public sources |
 | `upstream/cs16-client` | `https://github.com/Velaron/cs16-client` | `bb60674c120ae9bf8fa7854018bea8a77e71c17f` | 2026-08-24 | exact commit in the reference APK name `CS16Client_1.35-bb60674.apk` |
 | `upstream/xash3d-fwgs` | `https://github.com/FWGS/xash3d-fwgs` | `f31b8c3b0cb6290c666222348d8ff2b1ba2f6e26` | 2026-12-09 | closest reproducible commit to the reference engine (see caveat) |
+
+## What the public trees do NOT contain
+
+The shipped binaries were built from a tree that is **not** fully public. Verified by
+cross-checking the DWARF paths against the public repos at the pins above:
+
+| Missing | Proof | Consequence |
+|---|---|---|
+| `ncl-hl1-source-sdk/android_stubs/{tier0,vstdlib}` | the SDK at `c9f95e6` has no `android_stubs/` directory at all | the shims are reconstructed in `port/shims/` (see `OTHER_MODULES.md`) |
+| `nextclient/gameui/src/Account/*` (`NkAccount`, `NkHttp`, `NkJson`, `NkAvatares`, `NkAvatarSteam`) | paths are in `libGameUI.so`'s DWARF, but `nextclient/gameui/src` in the public tree has no `Account/` and the full history (478 commits) never had it | the account/friends UI has to be re-created or obtained from the dev |
+| `nextclient/steam_api_proxy/src/api_impl/{NkVoice,AvatarDownloader,AvatarPublisher,CustomAvatarStore,SteamFriendsProxy,...}` | only `SteamAPI.cpp` is public; DWARF lists the rest | the Steam proxy's friends/avatar/voice parts are binary-only |
+| `cs16-client/cl_dll/nk/*` (49 files) | public `cs16-client` has no `cl_dll/nk`; the paths only exist in `libclient_android_arm64.so` | the HUD suite (radar/crosshair/killfeed/avatars) is binary-only, see `HUD_AND_RADAR.md` |
+| `cs16-client/3rdparty/mainui_cpp/menus/Nk*` (5 pages) | public tree has `mainui_cpp` but no `Nk*` pages | the NextClient settings pages are binary-only |
+| `3rdparty/vgui2_support*` (the host) | not in `xash3d-fwgs`; only in the dev's fork | reconstructed in `port/vgui2_support` |
+| engine commit `a4d4155-dirty` | not reachable from `FWGS/xash3d-fwgs` | pinned to `f31b8c3b`, engine loader added by `port/engine` |
+
+These are exactly the pieces that must be written from the binaries; everything else can be
+compiled from the pins above.
 
 Imported into the account as owned copies as well:
 
 ```
-venomxtreme-cs/NextClient           fork of CS-NextClient/NextClient      (pinned commit present)
-venomxtreme-cs/ncl-hl1-source-sdk   fork of CS-NextClient/ncl-hl1-source-sdk (VGUI2 sources, 7950219)
+venomxtreme-cs/NextClient           fork of CS-NextClient/NextClient
+venomxtreme-cs/ncl-hl1-source-sdk   fork of CS-NextClient/ncl-hl1-source-sdk
 ```
 
 Those two are **public forks** (GitHub refuses to make a fork private: `PATCH visibility`
@@ -53,7 +73,7 @@ git update-index --add --cacheinfo 160000,<sha>,upstream/<name>
 
 Because the directories are not checked out, a later `git add -A` marks them deleted and
 drops the gitlinks. After any `git add -A`, run `tools/pin_submodules.ps1`, which rewrites
-the three entries from the table above:
+every entry from the table above:
 
 ```powershell
 .\tools\pin_submodules.ps1
@@ -71,8 +91,10 @@ git submodule update --init --recursive
 
 ```bash
 git -C upstream/NextClient log -1 --format='%H %ad %s' --date=short
+git -C upstream/NclNitroApi log -1 --format='%H %ad %s' --date=short
+git -C upstream/ncl-hl1-source-sdk log -1 --format='%H %ad %s' --date=short
 git -C upstream/cs16-client log -1 --format='%H %ad %s' --date=short
 git -C upstream/xash3d-fwgs log -1 --format='%H %ad %s' --date=short
 ```
 
-The first two must print exactly the SHAs in the table; the engine prints its pin.
+They must print exactly the SHAs in the table.

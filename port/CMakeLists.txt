@@ -13,6 +13,9 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 # ---------------------------------------------------------------------------
 add_library(vgui2_support SHARED
     vgui2_support/src/vgui2_startup.cpp
+    vgui2_support/src/vgui2_glue.cpp
+    vgui2_support/src/vgui2_input.cpp
+    vgui2_support/src/vgui2_log.cpp
 )
 
 target_include_directories(vgui2_support PRIVATE
@@ -20,8 +23,14 @@ target_include_directories(vgui2_support PRIVATE
     vgui2_support/src
 )
 
-target_compile_options(vgui2_support PRIVATE -fno-exceptions -fno-rtti -Wall)
+target_compile_options(vgui2_support PRIVATE -fno-exceptions -fno-rtti -fvisibility=hidden -Wall)
 target_link_libraries(vgui2_support PRIVATE dl log)
+
+# The reference host exports only InitAPI (everything else is hidden).
+set_target_properties(vgui2_support PROPERTIES
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
+)
 
 set_target_properties(vgui2_support PROPERTIES
     PREFIX "lib"

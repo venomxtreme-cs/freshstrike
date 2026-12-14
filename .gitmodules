@@ -8,3 +8,9 @@
 [submodule "upstream/xash3d-fwgs"]
 	path = upstream/xash3d-fwgs
 	url = https://github.com/FWGS/xash3d-fwgs.git
+[submodule "upstream/NclNitroApi"]
+	path = upstream/NclNitroApi
+	url = https://github.com/CS-NextClient/NclNitroApi.git
+[submodule "upstream/ncl-hl1-source-sdk"]
+	path = upstream/ncl-hl1-source-sdk
+	url = https://github.com/CS-NextClient/ncl-hl1-source-sdk.git

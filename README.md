@@ -8,6 +8,8 @@ Android, the same way the `CS16Client 1.35` + `Xash3D FWGS 0.21-a4d4155` pair do
 ```
 docs/
   GAMEUI_IN_XASH.md      how the three layers fit + exact call order + failure table
+  MODULE_MATRIX.md       EVERY module the dev shipped, with per-module evidence/status
+  HUD_AND_RADAR.md       the cl_dll/nk HUD suite + the NextClient menu pages + NkVoice
   NEXTCLIENT_PATCHES.md  the changes NextClient needs for Xash/Android
   OTHER_MODULES.md       libmenu vs legacy VGUI1 vs the rest of the NextClient modules
 port/
@@ -47,6 +49,14 @@ Build, in this order, each one independently testable:
 4. `nitro_api` / `steam_api_proxy`
 5. `vgui2_support` (this repo, `port/vgui2_support`)
 6. engine patch (this repo, `port/engine`) + assets
+7. the HUD suite (`cl_dll/nk`) and the NextClient menu pages — see `docs/HUD_AND_RADAR.md`
+
+"All modules" is not just GameUI: [`docs/MODULE_MATRIX.md`](docs/MODULE_MATRIX.md) lists every
+module the dev actually compiled (recovered from the DWARF line tables of the shipped `.so`
+files, not from the public repo) and says which of them exist in the reference build:
+`gameui`, `engine_mini`, `steam_api_proxy`, `nitro_utils`, `data_encoding`, `TaskCoro`,
+`settings_code`, `cvars`, `view`, `crosshair`, the VGUI2 SDK fork, plus `cl_dll/nk`
+(radar/crosshair/killfeed/avatars/chat) and the `mainui_cpp` NextClient pages.
 
 ## Runtime contract (must match)
 
@@ -86,6 +96,9 @@ $ndk  = "$env:LOCALAPPDATA\Android\Sdk\ndk\29.0.13846066"
 Export parity with the reference libraries was checked symbol by symbol:
 `libtier0.so` 45/45 exports, and every `tier0`/`vstdlib` symbol imported by
 `libGameUI.so` (77), `libvgui2.so` (38) and `libsteam_api.so` (38) is covered.
+`libvgui2_support.so` now exports exactly one project symbol, `InitAPI`, like the
+reference host; the whole input path (`Key`/`Mouse`/`MouseMove`/`TextInput`),
+`Paint` and `Shutdown` are wired to the VGUI2 interface vtables.
 
 ## Repo location and cloning
 

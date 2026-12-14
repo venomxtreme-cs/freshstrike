@@ -1,8 +1,8 @@
 # tools/pin_submodules.ps1
 #
-# Rewrites the three upstream gitlink entries from the pins in this script.
+# Rewrites the upstream gitlink entries from the pins in this script.
 #
-# Why a script: the submodules are deliberately NOT checked out in the working tree,
+# Why a script: some submodules are deliberately NOT checked out in the working tree,
 # so a plain `git add -A` treats their directories as deleted and drops the gitlinks.
 # After any `git add -A`, run this to restore them.
 
@@ -12,10 +12,14 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Every module the port consumes. The SDK pin is the one NclNitroApi shipped with
+# (that is what the reference APK was built against), not the SDK's own main tip.
 $pins = [ordered]@{
-    'upstream/NextClient'  = '1b0c7bd4593ea7e59479b584c47c8cf6939ed3f4'
-    'upstream/cs16-client' = 'bb60674c120ae9bf8fa7854018bea8a77e71c17f'
-    'upstream/xash3d-fwgs' = 'f31b8c3b0cb6290c666222348d8ff2b1ba2f6e26'
+    'upstream/NextClient'          = '1b0c7bd4593ea7e59479b584c47c8cf6939ed3f4'
+    'upstream/NclNitroApi'         = 'ea8b002773d7d7e5c8362c6ba791b1aec460f78e'
+    'upstream/ncl-hl1-source-sdk'  = 'c9f95e6f91f67d79002a79df13244a7538ab799f'
+    'upstream/cs16-client'         = 'bb60674c120ae9bf8fa7854018bea8a77e71c17f'
+    'upstream/xash3d-fwgs'         = 'f31b8c3b0cb6290c666222348d8ff2b1ba2f6e26'
 }
 
 foreach ($path in $pins.Keys) {
