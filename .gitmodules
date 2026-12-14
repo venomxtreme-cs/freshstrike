@@ -14,3 +14,6 @@
 [submodule "upstream/ncl-hl1-source-sdk"]
 	path = upstream/ncl-hl1-source-sdk
 	url = https://github.com/CS-NextClient/ncl-hl1-source-sdk.git
+[submodule "upstream/vgui2-dev"]
+	path = upstream/vgui2-dev
+	url = https://github.com/kungfulon/vgui2-dev.git

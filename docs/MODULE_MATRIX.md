@@ -93,6 +93,7 @@ That last row is the key architectural fact: the APK is NextClient **before** th
 | `dep/ncl-hl1-source-sdk` | the HL1 SDK fork = `tier0`, `tier1`, `tier2`, `vgui2`, `public/*` | **yes** | 220 paths | GLES2 surface + fonts (the big one) |
 | `dep/nitro_utils` | config/address parsing, `proc_maps` | **yes** | 9 paths | port |
 | `dep/stb` | image + truetype | **yes** | 2 paths | port |
+| `vgui2_support_vgui2-dev` | vendored VGUI2 dev package (Panel/App/KeyValues/interfaces) | **yes** | 4 DWARF paths (`src/Panel.cpp`, `src/VGui2Interfaces.cpp`, `src/KeyValues.cpp`, `src/interface.cpp`) | **public**: `upstream/vgui2-dev` |
 | `dep/SDL2` | gamepad/input | via Xash SDL2 | — | use Xash's SDL2 |
 | `dep/curl`, `dep/cpr` | HTTP | **yes** (curl statically) | 792 curl symbols | use NDK-built curl |
 | `dep/bzip2` | compression | no | — | not in this build |

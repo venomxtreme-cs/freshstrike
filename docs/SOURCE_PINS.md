@@ -10,6 +10,7 @@ commit and the never-published parts, see below).
 | `upstream/NclNitroApi` | `https://github.com/CS-NextClient/NclNitroApi` | `ea8b002773d7d7e5c8362c6ba791b1aec460f78e` | 2026-10-03 | the Nitro account/backend repo the dev's tree used; its `dep/` pins the SDK below |
 | `upstream/ncl-hl1-source-sdk` | `https://github.com/CS-NextClient/ncl-hl1-source-sdk` | `c9f95e6f91f67d79002a79df13244a7538ab799f` | — | **the SDK commit the reference APK was built from** (gitlink recorded in NclNitroApi). vgui2 / tier1 / tier2 / public sources |
 | `upstream/cs16-client` | `https://github.com/Velaron/cs16-client` | `bb60674c120ae9bf8fa7854018bea8a77e71c17f` | 2026-08-24 | exact commit in the reference APK name `CS16Client_1.35-bb60674.apk` |
+| `upstream/vgui2-dev` | `https://github.com/kungfulon/vgui2-dev` | `bb7fdba43994bf27934d75d5031d917a448e1010` | 2022-11-08 | the `vgui2_support_vgui2-dev` package the host vendored: same header set, and `src/Panel.cpp` + `src/VGui2Interfaces.cpp` + `src/KeyValues.cpp` are exactly the DWARF-listed files |
 | `upstream/xash3d-fwgs` | `https://github.com/FWGS/xash3d-fwgs` | `f31b8c3b0cb6290c666222348d8ff2b1ba2f6e26` | 2026-12-09 | closest reproducible commit to the reference engine (see caveat) |
 
 ## What the public trees do NOT contain
@@ -24,7 +25,7 @@ cross-checking the DWARF paths against the public repos at the pins above:
 | `nextclient/steam_api_proxy/src/api_impl/{NkVoice,AvatarDownloader,AvatarPublisher,CustomAvatarStore,SteamFriendsProxy,...}` | only `SteamAPI.cpp` is public; DWARF lists the rest | the Steam proxy's friends/avatar/voice parts are binary-only |
 | `cs16-client/cl_dll/nk/*` (47 files) | public `cs16-client` has no `cl_dll/nk`; the paths only exist in `libclient_android_arm64.so` | the HUD suite (radar/crosshair/killfeed/avatars) is binary-only, see `HUD_AND_RADAR.md` |
 | `cs16-client/3rdparty/mainui_cpp/menus/Nk*` (5 pages) | public tree has `mainui_cpp` but no `Nk*` pages | the NextClient settings pages are binary-only |
-| `3rdparty/vgui2_support*` (the host) | not in `xash3d-fwgs`; only in the dev's fork | reconstructed in `port/vgui2_support` |
+| `3rdparty/vgui2_support/*.cpp` (`vgui_int`, `vgui_surf`, `vgui2_surf`, `vgui2_gameui`, `vgui2_int`) | not in `xash3d-fwgs`; only in the dev's fork | reconstructed in `port/vgui2_support` (the vendored `vgui2_support_vgui2-dev` part **is** public: `upstream/vgui2-dev`, and supplies `Panel.cpp`/`VGui2Interfaces.cpp`/`KeyValues.cpp`) |
 | engine commit `a4d4155-dirty` | not reachable from `FWGS/xash3d-fwgs` | pinned to `f31b8c3b`, engine loader added by `port/engine` |
 
 These are exactly the pieces that must be written from the binaries; everything else can be
