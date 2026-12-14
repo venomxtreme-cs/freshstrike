@@ -117,6 +117,11 @@ git submodule update --init --recursive      # brings in the three pinned upstre
 (The GitHub account that owns the token here is `venomxtreme-cs`; `itsmoha21` does not exist.
 If you move the repo, only the remote URL changes.)
 
+Every upstream is mirrored into a **private** repo under that account and referenced from
+`.gitmodules` (`NextClient-src`, `NclNitroApi-src`, `ncl-hl1-source-sdk-src`,
+`cs16-client-src`, `xash3d-fwgs-src`, `vgui2-dev-src`), so a clone needs no access to the
+public projects and nothing can disappear from under the port. See `docs/SOURCE_PINS.md`.
+
 ### How the upstreams were imported without cloning them first
 
 Submodule pointers can be written straight into the index, so a huge clone is not needed:

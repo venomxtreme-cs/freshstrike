@@ -39,7 +39,7 @@ if ($All -or $Client) { Get-Submodule 'upstream/cs16-client' }
 if ($All -or $NitroApi) {
     if (-not (Test-Path 'upstream/NclNitroApi')) {
         # registered lazily so the core clone stays small
-        git submodule add --depth 1 https://github.com/CS-NextClient/NclNitroApi.git upstream/NclNitroApi
+        git submodule add --depth 1 https://github.com/venomxtreme-cs/NclNitroApi-src.git upstream/NclNitroApi
         if ($LASTEXITCODE -ne 0) { throw 'failed to add NclNitroApi' }
     } else {
         Get-Submodule 'upstream/NclNitroApi'
