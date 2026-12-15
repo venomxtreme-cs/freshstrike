@@ -16,6 +16,7 @@ the NextClient change and why, so a later diff against a newer upstream pin stay
 | `ref/gl/gl_opengl.c` | registers `viewmodel_fov` (`"90"`, `FCVAR_ARCHIVE`, "NextClient: viewmodel field of view") next to the `r_studio_*` cvars. All three shipped renderer libraries (`gles3compat`, `gles1`, `gl4es`) are builds of this same `ref/gl` source, so this single change is what the three binaries each carry. Consumed by the client library through the sandbox cvar table (`_vm_fov_scale`) and exposed in GameUI as `#GameUI_FovViewModelAngle`. |
 | `engine/platform/android/android.c` | JNI hooks for the app shell: `Android_NkPresencaPost()` and `Android_RestartGame()` (Java `nkPresencaPost(String)`, `nkRestartGame()`). Method IDs are optional — a missing Java method clears the JNI exception and leaves the hook a no-op, so the engine still runs with an activity that does not implement them. |
 | `engine/platform/platform.h` | declarations for the two hooks above, inside `#if XASH_ANDROID`. |
+| `engine/client/input/in_osk.c` + `engine/client/input.h` | `OSK_IsActive()` — true while the built-in IME owns input, so touch controls can stop injecting keys underneath the on-screen keyboard. |
 
 ## Deliberately not ported
 
@@ -27,7 +28,7 @@ the NextClient change and why, so a later diff against a newer upstream pin stay
 
 | File | Change | Notes |
 |---|---|---|
-| `engine/client/vgui/vgui_draw.c` | 41 extended VGUI2 ABI functions (`VGUI_*Vgui2` ×20, `VGui_*2` ×17, `VGUI_*_f` ×4) | the `gEngfuncs` table our host receives has to grow accordingly; needs `port/vgui2_support` to be compiled against it |
+| `engine/client/vgui/vgui_draw.c` | 41 extended VGUI2 ABI functions (`VGUI_*Vgui2` ×20, `VGui_*2` ×17, `VGUI_*_f` ×4) | **deferred**: that table is how the *developer's* prebuilt `libvgui2_support.so` talks to the engine. Our host (`port/vgui2_support`) speaks the stock `legacy_vguiapi_t` plus its own `InitAPIEx`, so nothing needs the 41 extra entries yet. It becomes necessary only if we load a GameUI built against the dev's host. |
 | `engine/client/cl_main.c` | `CL_Avatar_Tick`, `CL_QueryPlayers_f`, `CL_UI_PlayersCallback`, pause/unpause, disconnect-reason helpers | scoreboard avatars + pause |
 | `engine/client/dll_int/cl_game.c` | `CL_ParseStatusOutput`, `CL_ParseSteamIDFromString`, `CL_ClearPlayerSteamIDs`, `Voice_GetSpeakingVolume` | SteamIDs feed the avatar/HUD code |
 | `engine/client/dll_int/cl_gameui.c` | `UI_AddServerPlayersToList` | server-browser player list |
@@ -37,7 +38,7 @@ the NextClient change and why, so a later diff against a newer upstream pin stay
 | `engine/common/cmd.c`, `host.c`, `http/net_http_xash.c`, `masterlist.c`, `mod_bmodel.c` | userconfig strip, config-change hooks, `HTTP_*ToMemory`, query latency, clipnode fixups | |
 | `engine/client/parse/cl_nk_servidor.h` | sandbox cvar policy, delta strings, per-map sound swap | new file, see `LIB_MODIFICATIONS.md` §1.1 |
 | `engine/client/cl_nk_presenca.c`, `cl_nk_tranco.c`, `cl_nk_ttf.c`, `nk_auth/*` | presence publisher, frame-hitch profiler, TrueType text, auth ticket crypto | new files |
-| `platform/sdl2/vid_sdl2.c` | `VID_NudgeCompositorRepaint` + custom render resolution in `VID_SaveWindowSize` | GLES3 FBO path, see `RENDERING_BACKEND.md` |
+| `platform/sdl2/vid_sdl2.c` | `VID_NudgeCompositorRepaint` + custom render resolution in `VID_SaveWindowSize` | GLES3 FBO path, see `RENDERING_BACKEND.md`. Check first whether stock `r_scene_scale` + `gl_fbo_nearest` (present in `ref/gl/gl_opengl.c`) already covers the custom-resolution behaviour before porting the override — that would make this a settings/CVAR task, not an engine patch. |
 | `platform/sdl2/joy_sdl2.c` | `Platform_Vibrate` | |
 | `server/sv_client.c`, `sv_cmds.c` | pause/unpause, `SV_Ack` | needs matching client code |
 | `filesystem/android.c` | asset index | see `LIB_MODIFICATIONS.md` §2 |
