@@ -40,6 +40,33 @@ Until those overlay directories exist, the jobs still build: pinned upstream + o
 libraries. So the pipeline is green from day one and each ported module is picked up the moment
 it is committed — nothing in the workflow has to change to "include the mods".
 
+## Module coverage of the current build
+
+Being explicit about what the two jobs actually compile, because "the mods" is not one thing —
+half of NextClient's Android build is public and half never was:
+
+| Module | Where it comes from | State |
+|---|---|---|
+| `libvgui2_support.so` (VGUI host: `InitAPI`, input, paint, shutdown) | our `port/vgui2_support` | **built** |
+| `libtier0.so`, `libvstdlib.so` (Android shims GameUI/vgui2/steam_api link against) | our `port/shims` | **built** |
+| engine, filesystem, menu, three GLES renderers | `xash3d-fwgs` pin | **built** (stock) |
+| `cl_dll`, ReGameDLL_CS, `mainui_cpp`, yapb | `cs16-client` pin | **built** (stock) |
+| NextClient GameUI (`libGameUI.so`, GameUI 2.4.0) | `CS-NextClient/NextClient` pin — public, but its CMake is Windows/x86-32 + vcpkg, no Android preset or triplet | **not built yet** — needs the Android port in `docs/NEXTCLIENT_PATCHES.md` §1–§2 |
+| `libvgui2.so` (runtime GameUI links to) | `ncl-hl1-source-sdk` pin, `vgui2/src` — needs `optic`, `steam_api`, `tier0/1`, `OpenGL::GL`, Win32 input | **not built yet** |
+| `libsteam_api.so` (NextClient Steam proxy) | `nextclient/steam_api_proxy` — pulls cpr/curl/mbedtls | **not built yet** |
+| NextClient HUD (`cl_dll/nk`, 47 files: radar, killfeed, avatars) | **not public** — exists only inside the shipped `libclient_android_arm64.so` | **cannot be compiled from source at all** |
+| `Nk*` menu pages (`mainui_cpp/menus`) | **not public** — same reason | **cannot be compiled from source at all** |
+| NextClient assets (`cstrike/`, `platform/`) | `CS-NextClient/NextClient` `assets/` (Git LFS) | copyable; the game reads them from external storage, not from APK assets |
+
+So the engine APK can gain the full NextClient GameUI once the Android port of that tree is
+done, but the CS16 APK can never gain the NextClient HUD from GitHub: those sources were never
+published, and the only place they exist is the developer's binary. Adding them would mean
+reimplementing them from the reverse-engineered evidence in `HUD_AND_RADAR.md`.
+
+`tools/ci/apk_manifest.py` now runs in both jobs and fails the build if `libvgui2_support.so`,
+`libtier0.so`, `libvstdlib.so` (and `libxash.so` for the engine APK) are not inside the artifact,
+so the pipeline cannot silently regress to a stock APK.
+
 ## Engine build details the workflow relies on
 
 `android/app/build.gradle.kts` has no CMake; it hands the build to the engine's own
