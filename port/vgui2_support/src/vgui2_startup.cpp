@@ -45,15 +45,22 @@
 #include "vgui2_log.h"
 
 /* ABI guard: the engine reads these fields right after InitAPI() returns, so a
- * layout change on either side must fail the build, not crash at runtime. */
-static_assert( offsetof( legacy_vguiapi_t, Startup )   == 192, "legacy_vguiapi_t::Startup moved" );
-static_assert( offsetof( legacy_vguiapi_t, Shutdown )  == 200, "legacy_vguiapi_t::Shutdown moved" );
-static_assert( offsetof( legacy_vguiapi_t, GetPanel )  == 208, "legacy_vguiapi_t::GetPanel moved" );
-static_assert( offsetof( legacy_vguiapi_t, Paint )     == 216, "legacy_vguiapi_t::Paint moved" );
-static_assert( offsetof( legacy_vguiapi_t, Mouse )     == 224, "legacy_vguiapi_t::Mouse moved" );
-static_assert( offsetof( legacy_vguiapi_t, Key )       == 232, "legacy_vguiapi_t::Key moved" );
-static_assert( offsetof( legacy_vguiapi_t, MouseMove ) == 240, "legacy_vguiapi_t::MouseMove moved" );
-static_assert( offsetof( legacy_vguiapi_t, TextInput ) == 248, "legacy_vguiapi_t::TextInput moved" );
+ * layout change on either side must fail the build, not crash at runtime.
+ *
+ * The offsets are pointer-sized slots: 8 bytes on arm64/x86_64 (Startup at 192),
+ * 4 bytes on armv7/x86 (Startup at 96). Asserting only the 64-bit numbers would
+ * break every 32-bit ABI, so the expected values are derived from the slot size,
+ * which still catches a reordered or inserted field at either width. */
+static constexpr size_t kSlot = sizeof( void * );
+
+static_assert( offsetof( legacy_vguiapi_t, Startup )   == 24 * kSlot, "legacy_vguiapi_t::Startup moved" );
+static_assert( offsetof( legacy_vguiapi_t, Shutdown )  == 25 * kSlot, "legacy_vguiapi_t::Shutdown moved" );
+static_assert( offsetof( legacy_vguiapi_t, GetPanel )  == 26 * kSlot, "legacy_vguiapi_t::GetPanel moved" );
+static_assert( offsetof( legacy_vguiapi_t, Paint )     == 27 * kSlot, "legacy_vguiapi_t::Paint moved" );
+static_assert( offsetof( legacy_vguiapi_t, Mouse )     == 28 * kSlot, "legacy_vguiapi_t::Mouse moved" );
+static_assert( offsetof( legacy_vguiapi_t, Key )       == 29 * kSlot, "legacy_vguiapi_t::Key moved" );
+static_assert( offsetof( legacy_vguiapi_t, MouseMove ) == 30 * kSlot, "legacy_vguiapi_t::MouseMove moved" );
+static_assert( offsetof( legacy_vguiapi_t, TextInput ) == 31 * kSlot, "legacy_vguiapi_t::TextInput moved" );
 
 /* --------------------------------------------------------------------- */
 /* modules                                                               */
