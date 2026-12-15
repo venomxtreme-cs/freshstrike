@@ -12,6 +12,8 @@ commit and the never-published parts, see below).
 | `upstream/cs16-client` | `https://github.com/venomxtreme-cs/cs16-client-src` (private mirror) | `bb60674c120ae9bf8fa7854018bea8a77e71c17f` | 2026-08-24 | exact commit in the reference APK name `CS16Client_1.35-bb60674.apk` |
 | `upstream/vgui2-dev` | `https://github.com/venomxtreme-cs/vgui2-dev-src` (private mirror) | `bb7fdba43994bf27934d75d5031d917a448e1010` | 2022-11-08 | the `vgui2_support_vgui2-dev` package the host vendored: same header set, and `src/Panel.cpp` + `src/VGui2Interfaces.cpp` + `src/KeyValues.cpp` are exactly the DWARF-listed files |
 | `upstream/xash3d-fwgs` | `https://github.com/venomxtreme-cs/xash3d-fwgs-src` (private mirror) | `f31b8c3b0cb6290c666222348d8ff2b1ba2f6e26` | 2026-12-09 | closest reproducible commit to the reference engine (see caveat) |
+| `upstream/freevgui` | `https://github.com/FWGS/freevgui` (**public**, no mirror needed) | `410c35cd7ed4271ebc0b49ddb5351a248447c319` | 2026-12 | the clearest public implementation of the host contract: `platform/xash3d-fwgs/app.cpp` defines both the legacy `VGUI_SUPPORT_INIT InitAPI( vguiapi_t * )` and the versioned `GetVGUISupportAPI`, and `XashFillInterface` lists the 8 entry points (`Startup`, `Shutdown`, `GetPanel`, `Paint`, `Mouse`, `Key`, `MouseMove`, `TextInput`) our `libvgui2_support.so` must supply. The tree is VGUI**1**, so only that platform directory is reusable. `xash3d-fwgs` pins this exact commit as `3rdparty/freevgui` (built only for x86 desktop, hence the submodule rather than the subproject) |
+| `upstream/vgui2-support` | `https://github.com/kungfulon/fwgs-vgui2-support` (**public**, no mirror needed) | `91868378f21ebb39aefd255db5ae6e21b74a4a3b` | 2019 | the closest public relative of the private host: `vgui2_support/src/vgui_int.cpp` is the same `extern "C" EXPORT_FUNCTION InitAPI( vguiapi_t * )` contract, and the tree also carries `CBaseUI`, `BaseUISurface`, `CGameUIFuncs`, `KeyValues` — the starting point for reconstructing the 5 private `.cpp` files |
 
 ## What the public trees do NOT contain
 
@@ -25,7 +27,7 @@ cross-checking the DWARF paths against the public repos at the pins above:
 | `nextclient/steam_api_proxy/src/api_impl/{NkVoice,AvatarDownloader,AvatarPublisher,CustomAvatarStore,SteamFriendsProxy,...}` | only `SteamAPI.cpp` is public; DWARF lists the rest | the Steam proxy's friends/avatar/voice parts are binary-only |
 | `cs16-client/cl_dll/nk/*` (47 files) | public `cs16-client` has no `cl_dll/nk`; the paths only exist in `libclient_android_arm64.so` | the HUD suite (radar/crosshair/killfeed/avatars) is binary-only, see `HUD_AND_RADAR.md` |
 | `cs16-client/3rdparty/mainui_cpp/menus/Nk*` (5 pages) | public tree has `mainui_cpp` but no `Nk*` pages | the NextClient settings pages are binary-only |
-| `3rdparty/vgui2_support/*.cpp` (`vgui_int`, `vgui_surf`, `vgui2_surf`, `vgui2_gameui`, `vgui2_int`) | not in `xash3d-fwgs`; only in the dev's fork | reconstructed in `port/vgui2_support` (the vendored `vgui2_support_vgui2-dev` part **is** public: `upstream/vgui2-dev`, and supplies `Panel.cpp`/`VGui2Interfaces.cpp`/`KeyValues.cpp`) |
+| `3rdparty/vgui2_support/*.cpp` (`vgui_int`, `vgui_surf`, `vgui2_surf`, `vgui2_gameui`, `vgui2_int`) | not in `xash3d-fwgs`; only in the dev's fork | reconstructed in `port/vgui2_support`; three public relatives are pinned to help: `upstream/freevgui` (engine-side `InitAPI`, same `vguiapi_t` contract), `upstream/vgui2-support` (`InitAPI` + `CBaseUI`/`BaseUISurface` family) and `upstream/vgui2-dev` (the vendored `vgui2_support_vgui2-dev` package, supplies `Panel.cpp`/`VGui2Interfaces.cpp`/`KeyValues.cpp`) |
 | engine commit `a4d4155-dirty` | not reachable from `FWGS/xash3d-fwgs` | pinned to `f31b8c3b`, engine loader added by `port/engine`; the source-level drift this pin causes is listed in `LIB_MODIFICATIONS.md` (108 names, of which the `Nk*`/`VGui*` ones are NextClient code and the rest is version skew) |
 
 These are exactly the pieces that must be written from the binaries; everything else can be
@@ -56,6 +58,15 @@ venomxtreme-cs/vgui2-dev-src            <- kungfulon/vgui2-dev
 
 The pins are unchanged: a mirror keeps every commit, so the exact SHAs still resolve. The
 public fork `venomxtreme-cs/NextClient` still exists but is no longer used by `.gitmodules`.
+
+Two of the eight pins are used straight from their public repos, because they are only
+*dependencies of the reconstruction* (public reference code, not the dev's private sources)
+and mirroring them would add nothing:
+
+```
+upstream/freevgui        -> FWGS/freevgui                     (public)
+upstream/vgui2-support   -> kungfulon/fwgs-vgui2-support      (public)
+```
 
 Caveat: these are verbatim copies, so the upstream licences apply (Xash3D FWGS GPLv3,
 cs16-client/`vgui2-dev` GPL, NextClient is the dev's own terms). Keeping them private and
@@ -114,6 +125,8 @@ git -C upstream/NclNitroApi log -1 --format='%H %ad %s' --date=short
 git -C upstream/ncl-hl1-source-sdk log -1 --format='%H %ad %s' --date=short
 git -C upstream/cs16-client log -1 --format='%H %ad %s' --date=short
 git -C upstream/xash3d-fwgs log -1 --format='%H %ad %s' --date=short
+git -C upstream/freevgui log -1 --format='%H %ad %s' --date=short
+git -C upstream/vgui2-support log -1 --format='%H %ad %s' --date=short
 ```
 
 They must print exactly the SHAs in the table.

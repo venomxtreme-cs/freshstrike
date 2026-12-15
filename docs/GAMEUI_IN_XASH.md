@@ -96,8 +96,11 @@ failure. Any path works as long as the host receives it.
 
 For the second option the remaining glue is the real work: the shipped host is not a thin
 loader, it also initializes VGUI2 (`InitializeVGui2Interfaces`), creates the root panel and
-wires input (`vgui2::input()`, `vgui::XashKey`). That code is **not** in
-`FWGS/freevgui` (that is VGUI1), so plan for it.
+wires input (`vgui2::input()`, `vgui::XashKey`). That code is **not** in `FWGS/freevgui`
+(that is VGUI1) nor in `kungfulon/fwgs-vgui2-support` (2019, VGUI1-era), so plan for it — but
+both are pinned (`upstream/freevgui` @ `410c35c`, `upstream/vgui2-support` @ `9186837`) because
+their `platform/xash3d-fwgs/app.cpp` / `vgui2_support/src/vgui_int.cpp` give the exact
+`InitAPI` fill order and pointer-vs-copy rule to copy.
 
 ---
 

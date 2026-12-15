@@ -6,7 +6,7 @@ other GameUI" is one of these three different things, and each has its own statu
 | Thing | What it is | Where it lives | Status on Xash/Android |
 |---|---|---|---|
 | **`libmenu` (mainui)** | the 2D menu: pause, options, touch pages, fonts, `UI_*` API | `cs16-client/3rdparty/mainui_cpp` (public) | **already works**, no port needed. Keep it |
-| **Xash legacy VGUI1 (`freevgui`)** | old GoldSrc VGUI1 support lib | `xash3d-fwgs/3rdparty/freevgui` | **not built on Android**: `wscript` enables it only for `win32/linux/darwin` + `x86`. Irrelevant for the NextClient stack |
+| **Xash legacy VGUI1 (`freevgui`)** | old GoldSrc VGUI1 support lib | `upstream/freevgui` (public, pinned `410c35c`) | the **library** is not built on Android (`wscript` enables it only for `win32/linux/darwin` + `x86`) and its widgets are VGUI1, so the toolkit is irrelevant. Its `platform/xash3d-fwgs/` glue **is** relevant: it is a working implementation of the `InitAPI`/`GetVGUISupportAPI` host contract (`docs/LIB_MODIFICATIONS.md` §7) |
 | **NextClient GameUI family** | GameUI + VGUI2 + engine_mini + client_mini + nitro + Steam proxy | `CS-NextClient/NextClient` | **needs the port** (details below) |
 
 So "porting the other GameUI" = porting the remaining **NextClient modules**, not a second

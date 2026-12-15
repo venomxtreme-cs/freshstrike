@@ -21,6 +21,9 @@ $pins = [ordered]@{
     'upstream/vgui2-dev'           = 'bb7fdba43994bf27934d75d5031d917a448e1010'
     'upstream/cs16-client'         = 'bb60674c120ae9bf8fa7854018bea8a77e71c17f'
     'upstream/xash3d-fwgs'         = 'f31b8c3b0cb6290c666222348d8ff2b1ba2f6e26'
+    # public host sources (no mirror needed): the VGUI2 support API on the engine side
+    'upstream/freevgui'            = '410c35cd7ed4271ebc0b49ddb5351a248447c319'
+    'upstream/vgui2-support'       = '91868378f21ebb39aefd255db5ae6e21b74a4a3b'
 }
 
 foreach ($path in $pins.Keys) {

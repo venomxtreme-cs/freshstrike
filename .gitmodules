@@ -17,3 +17,9 @@
 [submodule "upstream/vgui2-dev"]
 	path = upstream/vgui2-dev
 	url = https://github.com/venomxtreme-cs/vgui2-dev-src.git
+[submodule "upstream/freevgui"]
+	path = upstream/freevgui
+	url = https://github.com/FWGS/freevgui
+[submodule "upstream/vgui2-support"]
+	path = upstream/vgui2-support
+	url = https://github.com/kungfulon/fwgs-vgui2-support.git

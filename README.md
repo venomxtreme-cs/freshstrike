@@ -24,6 +24,9 @@ upstream/                (git submodules, pinned - see docs/SOURCE_PINS.md)
   NextClient             @ 1b0c7bd   GameUI / VGUI2 / Nitro / Steam proxy
   cs16-client            @ bb60674   game modules + Android host
   xash3d-fwgs            @ f31b8c3   engine (reference build was a4d4155-dirty, not public)
+  vgui2-dev              @ bb7fdba   the host's vendored VGUI2 dev package
+  freevgui               @ 410c35c   engine-side VGUI2 support API (public)
+  vgui2-support          @ 9186837   public `InitAPI` host reference (public)
 ```
 
 Upstream sources are **submodules**, so your changes stay in this repo:
@@ -121,10 +124,12 @@ git submodule update --init --recursive      # brings in the three pinned upstre
 (The GitHub account that owns the token here is `venomxtreme-cs`; `itsmoha21` does not exist.
 If you move the repo, only the remote URL changes.)
 
-Every upstream is mirrored into a **private** repo under that account and referenced from
-`.gitmodules` (`NextClient-src`, `NclNitroApi-src`, `ncl-hl1-source-sdk-src`,
-`cs16-client-src`, `xash3d-fwgs-src`, `vgui2-dev-src`), so a clone needs no access to the
-public projects and nothing can disappear from under the port. See `docs/SOURCE_PINS.md`.
+Every upstream that could disappear is mirrored into a **private** repo under that account and
+referenced from `.gitmodules` (`NextClient-src`, `NclNitroApi-src`, `ncl-hl1-source-sdk-src`,
+`cs16-client-src`, `xash3d-fwgs-src`, `vgui2-dev-src`), so a clone needs no access to those
+public projects and nothing can disappear from under the port. The two remaining pins are
+public reference trees used directly (`FWGS/freevgui`, `kungfulon/fwgs-vgui2-support`).
+See `docs/SOURCE_PINS.md`.
 
 ### How the upstreams were imported without cloning them first
 

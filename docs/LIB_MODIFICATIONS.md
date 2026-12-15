@@ -263,14 +263,24 @@ Not part of any FWGS tree. Sources recorded in the binary:
 3rdparty/vgui2_support/vgui2_gameui.cpp
 3rdparty/vgui2_support/vgui2_int.cpp
 3rdparty/vgui2_support/{input.cpp,input.h,surface.cpp,clip.cpp,support.h,vgui.h}
-3rdparty/vgui2_support_vgui2-dev/{include,src}   <- public: kungfulon/vgui2-dev
-3rdparty/freevgui/platform/xash3d-fwgs/...       <- public: FWGS/freevgui
+3rdparty/vgui2_support_vgui2-dev/{include,src}   <- public: kungfulon/vgui2-dev   @ bb7fdba
+3rdparty/freevgui/platform/xash3d-fwgs/...       <- public: FWGS/freevgui         @ 410c35c
 ```
 
 It exports **1362** symbols (the whole `vgui::` control set), exports **only `InitAPI`** as an
 entry point, and is `dlopen`ed by the engine. It needs only `libdl/libm/libstdc++/libc`.
-The public `kungfulon/fwgs-vgui2-support` (2019) is the same code family and is the best
-starting point for reconstructing the five private files.
+
+Both public halves are now pinned as submodules (`docs/SOURCE_PINS.md`), so the reconstruction
+starts from real code rather than from headers:
+
+| Public tree | Pin | What it gives us | What it does not |
+|---|---|---|---|
+| `FWGS/freevgui` | `410c35c` | `platform/xash3d-fwgs/{app,surface,input,clip}.cpp` + `support.h` — a **working implementation of the exact contract**: the legacy `extern "C" EXPORT InitAPI( vguiapi_t * )` fills `api->Startup/Shutdown/GetPanel/Paint/Mouse/Key/MouseMove/TextInput`, and the newer versioned `GetVGUISupportAPI( int, vgui_support_interface_t *, const vgui_support_api_t * )` does the same through an interface struct; its `XashFillInterface` is the 8-callback table our host must populate, and it shows how to keep the engine's `vguiapi_t` by pointer instead of copying it | it is VGUI**1** internally (`panel.cpp`, `scheme.cpp`, `font.cpp`), so the widget code is useless to us — only the `platform/xash3d-fwgs/` glue transfers |
+| `kungfulon/fwgs-vgui2-support` | `9186837` | `vgui2_support/src/vgui_int.cpp` with the identical `extern "C" EXPORT_FUNCTION InitAPI( vguiapi_t * )` body, plus `CBaseUI`, `BaseUISurface`, `CGameUIFuncs`, `KeyValues`, `interface.cpp` | 2019, built against VGUI1-era headers; no GameUI007 / NextClient panels |
+
+The dev's five private files sit between the two: they keep the `InitAPI` contract of both
+public trees and add the `GameUI007` module loader (`port/vgui2_support/src/vgui2_api.h` holds
+the vtable offsets used for that).
 
 ## 8. VGUI2 — `libvgui2.so`
 

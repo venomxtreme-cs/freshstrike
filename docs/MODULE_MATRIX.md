@@ -211,7 +211,9 @@ publish/download/store, RevEmu ticket, Rijndael/sha2 helpers, **`NkVoice`** voic
 ## 6. Things that look like modules but are not
 
 - `libmenu` vs GameUI: two different loaders, both run. GameUI does not replace libmenu.
-- `freevgui` in `xash3d-fwgs/3rdparty`: VGUI1, not built on Android, unrelated.
+- `freevgui` in `xash3d-fwgs/3rdparty`: VGUI1 toolkit, not built on Android - but its
+  `platform/xash3d-fwgs/app.cpp` is the reference implementation of the `InitAPI` host
+  contract, so it is pinned as `upstream/freevgui` for the host port.
 - `filesystem_proxy`: the APK uses stock `libfilesystem_stdio.so`; the NextClient proxy is
   a Windows convenience only.
 - CEF browser: `src/Browser` is excluded from every non-Windows build (the SDK note is
