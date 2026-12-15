@@ -102,15 +102,15 @@ Other stock files:
 | `dll_int/cl_game.c` | `CL_ParseStatusOutput`, `CL_ParseSteamIDFromString`, `CL_ClearPlayerSteamIDs`, `Voice_GetSpeakingVolume` |
 | `dll_int/cl_gameui.c` | `UI_AddServerPlayersToList` |
 | `input/in_joy.c` | `Joy_NkFrame`, `Joy_NkDrawCursor`, `Joy_NkKeyEvent`, `Joy_NkHideTouch`, `Joy_NkPadConnected`, `Joy_NkPadDisconnected`, `Joy_NkPadEsc_f`, `Joy_NkToggleOSK`, `Joy_NkTouchUsed` |
-| `input/in_keys.c` | `Key_NkRepararBinds` |
+| `input/in_keys.c` | `Key_NkRepararBinds` (ported as `Key_RepairBinds`, see `ENGINE_PATCHES.md`) |
 | `input/in_osk.c` | `OSK_IsActive` |
 | `input/in_touch.c` | `IN_TouchVGui2Frame`, `Touch_EditorInMenu` |
 | `sound/s_main.c` | `S_NkThreadMix` |
 | `sound/s_stream.c` | `S_NkEntrouNoJogo`, `S_NkMusicaDoServidor`, `S_NkTocandoMusicaDoServidor` |
 | `sound/voice.c` | `Voice_TweakStart/GetControl/SetControl/Active/SpeakingVolume` (ported, see `ENGINE_PATCHES.md`), `Voice_Diag_f` (developer diagnostic, not ported) |
 | `soundlib/snd_mp3.c` | `FS_ReadMpg`, `FS_SeekMpg`, `NK_ReadMpgMem`, `NK_SeekMpgMem` |
-| `common/cmd.c` | `Cmd_NkUserconfigTirar_f` |
-| `common/host.c` | `Host_NkConfigMudou`, `Host_ProfLog` |
+| `common/cmd.c` | `Cmd_NkUserconfigTirar_f` (ported as `Cmd_UserconfigComment_f`; command string `nk_userconfig_tirar` stays verbatim, see `ENGINE_PATCHES.md`) |
+| `common/host.c` | `Host_NkConfigMudou` (ported as `Host_ConfigChanged`, see `ENGINE_PATCHES.md`), `Host_ProfLog` (no-op `ret` stub, not ported) |
 | `common/http/net_http_xash.c` | `HTTP_RequestToMemory`, `HTTP_PostToMemory`, `HTTP_SubmitToMemory` |
 | `common/masterlist.c` | `NET_GetQueryLatencyMs` |
 | `common/mod_bmodel.c` | `NK_MaxClipNode16_r`, `NK_MaxClipNode32_r` |
@@ -355,7 +355,7 @@ private files of glue over two public projects**, not a rewrite, and there is a 
 | engine_mini adapter | 2 | 0 | open |
 | gameui main body (Browser is public) | 0 | 5 | open |
 | steam proxy base | 0 | 0 | open |
-| **engine patch set** | **9** | **28** | open — 2 of 9 new files done (`cl_hitch.c`, `cl_presence.c` + `cl_main.c` hooks), stock patches started (`mod_bmodel.c` clipnode bound, `cl_game.c` SteamID helpers + player-info IDs + voice tweak wrappers, `cl_parse.c` status hook, `cl_main.c` + `masterlist.c` query-RTT `ping` keys, `ivoicetweak.h`/`voice.h`/`voice.c` voice tweak ABI + microphone loopback + `voice_micboost`, `XashActivity.java` app shell), rest open |
+| **engine patch set** | **9** | **28** | open - 2 of 9 new files done (`cl_hitch.c`, `cl_presence.c` + `cl_main.c` hooks), stock patches done: `mod_bmodel.c` clipnode bound, `cl_game.c` SteamID helpers + player-info IDs + voice tweak wrappers, `cl_parse.c` status hook, `cl_main.c` + `masterlist.c` query-RTT `ping` keys, `ivoicetweak.h`/`voice.h`/`voice.c` voice tweak ABI + microphone loopback + `voice_micboost`, `XashActivity.java` app shell, and config autosave (`host.c`/`cvar.c` `Host_ConfigChanged` + deferred save timer, `cmd.c` `nk_userconfig_tirar` / `Cmd_UserconfigComment_f`, `in_keys.c` `Key_RepairBinds` / `key_bind_repair_ver` + `Host_ConfigChanged` from `Key_SetBinding`, helper header `config_save.h`); rest open |
 | filesystem asset index | 0 | 1 | open |
 | **renderers (gles3compat, gles1, gl4es)** | 0 | **3** | open |
 | engine loader (`port/engine`) | 0 | 0 | **done** |

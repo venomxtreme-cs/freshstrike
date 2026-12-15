@@ -59,6 +59,11 @@ The workflow builds the pinned upstream trees, then overlays this repo on top be
    `common/ivoicetweak.h` + `engine/client/voice.h` + `engine/client/sound/voice.c`
    (NextClient voice tweak ABI, microphone loopback test and `voice_micboost`),
    `parse/cl_parse.c` (`svc_print` status hook),
+   `common/host.c` + `common/cvar.c` + `common/config_save.h` (deferred config
+   autosave timer and `Host_ConfigChanged`), `common/cmd.c`
+   (`nk_userconfig_tirar` userconfig comment/backup command, English messages),
+   `client/input/in_keys.c` (`Key_RepairBinds` default mouse/wheel bind repair and
+   `key_bind_repair_ver` guard cvar), `client/input.h`,
    and `XashActivity.java` (`presencePost` /
    `restartGame` app-shell hooks; no MOTD).
 3. **`overlay/cs16-client/`** — copied over the game tree if present: `cl_dll/nk` HUD suite,

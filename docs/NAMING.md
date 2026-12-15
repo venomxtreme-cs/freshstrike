@@ -27,6 +27,21 @@ renaming it would change behaviour.
 Functions follow the same rule: `CL_NkPresencaInit` → `CL_PresenceInit`,
 `NK_Tranco_Inicio/Fim` → `Hitch_Begin/End`, `NK_TTF_LoadFile` → `TTF_LoadFile`, etc.
 
+## Engine: config autosave overlay (stock files)
+
+| Original | English name we use |
+|---|---|
+| `Host_NkConfigMudou` (`engine/common/host.c`) | `Host_ConfigChanged` |
+| `Cmd_NkUserconfigTirar_f` (`engine/common/cmd.c`) | `Cmd_UserconfigComment_f` |
+| `Key_NkRepararBinds` (`engine/client/input/in_keys.c`) | `Key_RepairBinds` |
+| `nk_kb_binds_ver` (`engine/client/input/in_keys.c`, internal cvar) | `key_bind_repair_ver` |
+
+`engine/common/config_save.h` is a new English helper header for `Host_ConfigChanged`.
+The console command `nk_userconfig_tirar`, the file names `userconfig.cfg` /
+`userconfig.cfg.bak_nkmenu` and the comment prefix are shipped contracts and keep their
+original strings (see below). All new console and file messages are English. The developer's
+`Host_ProfLog` is a no-op `ret` stub and is not ported.
+
 ## Engine: app-shell JNI
 
 | Original | English |
@@ -126,7 +141,8 @@ Functions follow the same rule: `CL_NkPresencaInit` → `CL_PresenceInit`,
 |---|---|
 | `hud_radar_*`, `cl_crosshair_*`, `joy_nk_*`, `nk_sandbox_*`, `nk_tranco_log`, `nk_presenca`, `_vm_fov_scale`, `viewmodel_fov` | server/config contract: users' configs, server-pushed cvars and the existing binaries all use these names |
 | `action=xash_*`, `plataforma`, `endereco`, `mapa`, `nick`, `modo` | presence query keys: the app shell/backend wire format, not identifiers we can rename |
-| `nk_trancos.log`, `nk_seed.txt`, `nk_sandbox_backup.txt`, `userconfig.cfg.bak_nkmenu` | on-disk artefacts the existing installs already have |
+| `nk_trancos.log`, `nk_seed.txt`, `nk_sandbox_backup.txt`, `userconfig.cfg`, `userconfig.cfg.bak_nkmenu` | on-disk artefacts the existing installs already have |
+| `nk_userconfig_tirar` | console command invoked by the shipped `libGameUI.so` as `nk_userconfig_tirar "%s"` when the Options menu takes over a setting |
 | `vgui_support`, `InitAPI`, `GameUI007`, `GameUINext004`, `ServerBrowserEx001` | engine/host interface names |
 
 `docs/LIB_MODIFICATIONS.md`, `docs/MODULE_MATRIX.md` and `docs/HUD_AND_RADAR.md` keep the

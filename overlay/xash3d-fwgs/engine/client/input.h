@@ -114,6 +114,9 @@ void OSK_EnableTextInput( qboolean enable, qboolean force );
 qboolean OSK_IsActive( void );
 void OSK_Draw( void );
 
+// in_keys.c, NextClient overlay: config autosave key-bind repair pass
+void Key_RepairBinds( void );
+
 //
 // in_joy.c
 //
