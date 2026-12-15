@@ -66,6 +66,33 @@ jobs:
           # so sdkmanager exits 1 and the whole job dies before our steps run.
           packages: 'platform-tools'
 
+      - name: use maven central mirror
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/maven-central-mirror.gradle" <<'EOF'
+          import java.net.URI
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+          def mirror = new URI('https://maven-central.storage-download.googleapis.com/maven2/')
+          def rewrite = { repos ->
+            repos.all { repo ->
+              if (repo instanceof MavenArtifactRepository) {
+                def u = repo.url.toString()
+                if (u.startsWith('https://repo.maven.apache.org/maven2') || u.startsWith('https://repo1.maven.org/maven2')) {
+                  repo.url = mirror
+                }
+              }
+            }
+          }
+          beforeSettings { settings ->
+            rewrite(settings.pluginManagement.repositories)
+            rewrite(settings.dependencyResolutionManagement.repositories)
+          }
+          allprojects {
+            buildscript { rewrite(repositories) }
+            rewrite(repositories)
+          }
+          EOF
+
       - name: sdk packages
         run: |
           set -euo pipefail
@@ -155,17 +182,18 @@ jobs:
             fi
           done
           cd android
-          # Maven Central regularly answers 429 to shared runner IPs; a dependency
-          # fetch failure is not a code failure, so retry instead of burning a run.
+          # Maven Central regularly answers 429 to shared runner IPs; the init
+          # script above redirects it to Google's mirror, and a dependency fetch
+          # failure is not a code failure, so still retry instead of burning a run.
           attempt=1
           until ./gradlew --no-daemon assembleContinuous; do
             attempt=$((attempt + 1))
-            if [ "$attempt" -gt 3 ]; then
-              echo "gradle failed after 3 attempts"
+            if [ "$attempt" -gt 4 ]; then
+              echo "gradle failed after 4 attempts"
               exit 1
             fi
-            echo "gradle attempt $attempt failed, retrying in 20s"
-            sleep 20
+            echo "gradle attempt $attempt failed, retrying in 30s"
+            sleep 30
           done
 
       - name: collect apk
@@ -241,6 +269,33 @@ jobs:
           # see the xash3d job: v3's default `tools` package no longer exists
           packages: 'platform-tools'
 
+      - name: use maven central mirror
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/maven-central-mirror.gradle" <<'EOF'
+          import java.net.URI
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+          def mirror = new URI('https://maven-central.storage-download.googleapis.com/maven2/')
+          def rewrite = { repos ->
+            repos.all { repo ->
+              if (repo instanceof MavenArtifactRepository) {
+                def u = repo.url.toString()
+                if (u.startsWith('https://repo.maven.apache.org/maven2') || u.startsWith('https://repo1.maven.org/maven2')) {
+                  repo.url = mirror
+                }
+              }
+            }
+          }
+          beforeSettings { settings ->
+            rewrite(settings.pluginManagement.repositories)
+            rewrite(settings.dependencyResolutionManagement.repositories)
+          }
+          allprojects {
+            buildscript { rewrite(repositories) }
+            rewrite(repositories)
+          }
+          EOF
+
       - name: sdk packages
         run: |
           set -euo pipefail
@@ -307,16 +362,17 @@ jobs:
         working-directory: ${{ runner.temp }}/cs16/android
         run: |
           chmod +x gradlew
-          # Same Maven Central 429 protection as the engine job.
+          # Same Maven Central 429 protection (mirror init script + retries) as
+          # the engine job.
           attempt=1
           until ./gradlew --no-daemon assembleGitRelease; do
             attempt=$((attempt + 1))
-            if [ "$attempt" -gt 3 ]; then
-              echo "gradle failed after 3 attempts"
+            if [ "$attempt" -gt 4 ]; then
+              echo "gradle failed after 4 attempts"
               exit 1
             fi
-            echo "gradle attempt $attempt failed, retrying in 20s"
-            sleep 20
+            echo "gradle attempt $attempt failed, retrying in 30s"
+            sleep 30
           done
 
       - name: sign apk with the ci debug key
