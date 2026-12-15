@@ -83,6 +83,14 @@ render resolution works on first launch, with NanoGL and GL4ES left as fallbacks
 devices (and `r_refdll` still lets the user force them; GameUI exposes the current one through
 the host API `VGUI_GetRendererVgui2` / `VGUI_SetRenderer_f`, which both read `r_refdll`).
 
+Stock upstream has since grown the same primitive: `ref/gl` registers `r_scene_scale`
+(0.1–8.0, "render the 3D scene at this fraction of the window resolution, HUD is
+unaffected") and `gl_fbo_nearest` (upscale without filtering). That gives the same
+scene-vs-HUD separation as `nk_render_width`/`nk_render_height`, so no
+`VID_SaveWindowSize` FBO/blit surgery is needed. What remains is compatibility: map the
+two NextClient cvars onto `r_scene_scale` so configs written by the old GameUI keep
+working once the settings page is built.
+
 ## The renderers are patched (inline, not via new symbols)
 
 Contrary to the first pass of the audit, the three `libref_*` libraries are **not** pristine.

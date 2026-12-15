@@ -98,6 +98,10 @@ static void Presence_Send( const char *action )
 	const char *name = Cvar_VariableString( "name" );
 	const char *mode = Cvar_VariableString( "richpresence_gamemode" );
 
+	// no endpoint configured: stay completely silent
+	if( COM_StringEmpty( base ))
+		return;
+
 	Presence_Encode( presence.address, address, sizeof( address ));
 	Presence_Encode( presence.map, map, sizeof( map ));
 	Presence_Encode( name, nick, sizeof( nick ));
