@@ -34,7 +34,8 @@ The workflow builds the pinned upstream trees, then overlays this repo on top be
    (renderer order), `vid_sdl2.c` (custom render resolution), `filesystem/android.c`
    (asset index), `android.c` (JNI hooks), `in_joy.c`/`voice.c`/`soundlib`,
    `cl_hitch.c` (frame-hitch profiler) and `cl_presence.c` (presence publisher),
-   both hooked from `cl_main.c`, and `XashActivity.java` (`presencePost` /
+   both hooked from `cl_main.c`, `mod_bmodel.c` (reachable clipnode bound),
+   and `XashActivity.java` (`presencePost` /
    `restartGame` app-shell hooks; no MOTD).
 3. **`overlay/cs16-client/`** — copied over the game tree if present: `cl_dll/nk` HUD suite,
    `mainui_cpp` `Nk*` pages, client hooks.
