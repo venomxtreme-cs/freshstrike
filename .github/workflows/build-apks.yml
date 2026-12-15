@@ -82,7 +82,18 @@ jobs:
           git clone --filter=blob:none https://github.com/FWGS/xash3d-fwgs.git "$RUNNER_TEMP/xash"
           cd "$RUNNER_TEMP/xash"
           git checkout "$XASH_SHA"
-          git submodule update --init --recursive --depth 1
+          # No --depth: several submodules are pinned to commits that are not the
+          # branch tip (nanogl, gl4es, mbedtls...), and a shallow submodule clone
+          # cannot check those out, which silently left them empty and made waf fail
+          # with "Can't find 3rdparty/nanogl submodule".
+          git submodule update --init --recursive --jobs 4
+          git submodule status --recursive > "$RUNNER_TEMP/submodules.txt" || true
+          for d in 3rdparty/nanogl 3rdparty/mainui 3rdparty/gl4es/gl4es; do
+            if [ -z "$(ls -A "$d" 2>/dev/null)" ]; then
+              echo "submodule $d is empty"; grep -n "$d" "$RUNNER_TEMP/submodules.txt" || true; exit 1
+            fi
+            echo "ok: $d"
+          done
 
       - name: apply overlay
         run: |
@@ -121,6 +132,13 @@ jobs:
             --ndk-version="${NDK_VERSION}" --min-sdk-version=21 \
             --ndk-root="$ANDROID_HOME/ndk/${NDK_VERSION}" \
             -p:Configuration=release -p:Platform="${ABI}" 2>&1 | tail -80
+          # configure-ninja.py returns 0 even when waf aborts, so prove it worked
+          # and surface waf's own error instead of Gradle's "no build.ninja".
+          if [ ! -f "$RUNNER_TEMP/xash-cfg/xash3d-fwgs/build.ninja" ]; then
+            echo "waf configure produced no build.ninja, config.log tail:"
+            tail -60 "$RUNNER_TEMP/xash-cfg/xash3d-fwgs/config.log" || true
+            exit 1
+          fi
           cd android
           ./gradlew --no-daemon assembleContinuous \
             -Pandroid.injected.build.abi=${ABI}
