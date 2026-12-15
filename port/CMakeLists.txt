@@ -8,6 +8,12 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+# Checked-out engine tree, needed for the stock engine/vgui_api.h that the host
+# ABI is defined by. Override with -DXASH_ENGINE_ROOT=... when the engine lives
+# somewhere else (CI clones it into a scratch dir).
+set(XASH_ENGINE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../upstream/xash3d-fwgs"
+    CACHE PATH "xash3d-fwgs checkout (must contain engine/vgui_api.h)")
+
 # ---------------------------------------------------------------------------
 # GameUI host
 # ---------------------------------------------------------------------------
@@ -22,7 +28,7 @@ target_include_directories(vgui2_support PRIVATE
     engine
     vgui2_support/src
     # stock engine/vgui_api.h (legacy_vguiapi_t) - the ABI InitAPI() must speak
-    ${CMAKE_CURRENT_SOURCE_DIR}/../upstream/xash3d-fwgs/engine
+    ${XASH_ENGINE_ROOT}/engine
 )
 
 target_compile_options(vgui2_support PRIVATE -fno-exceptions -fno-rtti -fvisibility=hidden -Wall)

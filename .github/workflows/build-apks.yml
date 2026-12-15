@@ -1,0 +1,211 @@
+name: build apks
+
+# Builds BOTH shipped APKs from source, the same way the developer did:
+#
+#   xash3d-fwgs  -> su.xash.engine              (engine + SDL2 + refs + menu)
+#   cs16-client  -> su.xash.cs16client          (client + server + mainui + yapb)
+#
+# Nothing is taken from the reference APKs. The engine is the pinned public commit
+# (`.gitmodules`), the game side is the pinned cs16-client commit, and everything
+# this repo adds (host, shims, later the engine/client/menu patches via overlay/)
+# is compiled in.
+#
+# First run is arm64-v8a only to keep the job short; drop `-Pandroid.injected.build.abi`
+# / the ABI list to get every ABI.
+
+on:
+  workflow_dispatch:
+    inputs:
+      abi:
+        description: 'ABI to build'
+        required: false
+        default: arm64-v8a
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/build-apks.yml'
+      - 'port/**'
+      - 'overlay/**'
+      - 'tools/ci/**'
+
+permissions:
+  contents: read
+
+env:
+  XASH_SHA: f31b8c3b0cb6290c666222348d8ff2b1ba2f6e26
+  CS16_SHA: bb60674c120ae9bf8fa7854018bea8a77e71c17f
+  NDK_VERSION: 29.0.14206865
+  NDK_CS16: 28.2.13676358
+  ABI: ${{ inputs.abi || 'arm64-v8a' }}
+  GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Xash3D FWGS: the engine APK. Gradle drives the engine's own
+  # scripts/configure-ninja.py, which configures SDL2 + hlsdk-portable + mainui
+  # and then waf/ninja for libxash, libmenu, libfilesystem_stdio and the three
+  # GLES renderers.
+  # ---------------------------------------------------------------------------
+  xash3d:
+    name: xash3d fwgs apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: sdk packages
+        run: |
+          sdkmanager --install \
+            "platforms;android-35" "build-tools;35.0.0" \
+            "cmake;3.22.1" "ndk;${NDK_VERSION}"
+
+      - name: fetch engine at pin
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none https://github.com/FWGS/xash3d-fwgs.git "$RUNNER_TEMP/xash"
+          cd "$RUNNER_TEMP/xash"
+          git checkout "$XASH_SHA"
+          git submodule update --init --recursive --depth 1
+
+      - name: apply overlay
+        run: |
+          set -euo pipefail
+          if [ -d overlay/xash3d-fwgs ]; then
+            cp -a overlay/xash3d-fwgs/. "$RUNNER_TEMP/xash/"
+            echo "overlay applied"
+          else
+            echo "no overlay/xash3d-fwgs yet - building pinned upstream + port/"
+          fi
+
+      - name: build our nextclient libraries
+        run: |
+          set -euo pipefail
+          for abi in ${ABI}; do
+            cmake -B "$RUNNER_TEMP/port-xash-$abi" -S port -G Ninja \
+              -DXASH_ENGINE_ROOT="$RUNNER_TEMP/xash" \
+              -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/${NDK_VERSION}/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-21 -DCMAKE_BUILD_TYPE=Release
+            cmake --build "$RUNNER_TEMP/port-xash-$abi"
+            mkdir -p "$RUNNER_TEMP/xash/android/app/src/main/jniLibs/$abi"
+            find "$RUNNER_TEMP/port-xash-$abi" -name '*.so' -exec cp -v {} "$RUNNER_TEMP/xash/android/app/src/main/jniLibs/$abi/" \;
+          done
+
+      - name: build apk
+        working-directory: ${{ runner.temp }}/xash/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleContinuous \
+            -Pandroid.injected.build.abi=${ABI}
+
+      - name: collect apk
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/artifacts"
+          find "$RUNNER_TEMP/xash/android" -path '*outputs/apk*' -name '*.apk' -exec cp -v {} "$RUNNER_TEMP/artifacts/" \;
+          ls -l "$RUNNER_TEMP/artifacts"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xash3d-fwgs-apk
+          path: ${{ runner.temp }}/artifacts/*.apk
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # CS16Client: the game APK. Its Gradle project builds everything through CMake
+  # (cl_dll, ReGameDLL_CS, mainui_cpp, yapb) and packages it with the launcher.
+  # ---------------------------------------------------------------------------
+  cs16:
+    name: cs16 client apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: sdk packages
+        run: |
+          sdkmanager --install \
+            "platforms;android-36" "build-tools;35.0.0" \
+            "cmake;3.22.1" "ndk;${NDK_CS16}"
+
+      - name: fetch game modules at pin
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none https://github.com/Velaron/cs16-client.git "$RUNNER_TEMP/cs16"
+          cd "$RUNNER_TEMP/cs16"
+          git checkout "$CS16_SHA"
+          git submodule update --init --recursive --depth 1
+
+      - name: apply overlay
+        run: |
+          set -euo pipefail
+          if [ -d overlay/cs16-client ]; then
+            cp -a overlay/cs16-client/. "$RUNNER_TEMP/cs16/"
+            echo "overlay applied"
+          else
+            echo "no overlay/cs16-client yet - building pinned upstream"
+          fi
+
+      - name: fetch engine headers at pin (host ABI)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/xash"
+          curl -sSL "https://codeload.github.com/FWGS/xash3d-fwgs/tar.gz/${XASH_SHA}" \
+            | tar xz -C "$RUNNER_TEMP/xash" --strip-components=1
+
+      - name: build our nextclient libraries
+        run: |
+          set -euo pipefail
+          for abi in ${ABI}; do
+            cmake -B "$RUNNER_TEMP/port-cs16-$abi" -S port -G Ninja \
+              -DXASH_ENGINE_ROOT="$RUNNER_TEMP/xash" \
+              -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/${NDK_VERSION}/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-21 -DCMAKE_BUILD_TYPE=Release
+            cmake --build "$RUNNER_TEMP/port-cs16-$abi"
+            mkdir -p "$RUNNER_TEMP/cs16/android/app/src/main/jniLibs/$abi"
+            find "$RUNNER_TEMP/port-cs16-$abi" -name '*.so' -exec cp -v {} "$RUNNER_TEMP/cs16/android/app/src/main/jniLibs/$abi/" \;
+          done
+
+      - name: build apk
+        working-directory: ${{ runner.temp }}/cs16/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleGitRelease \
+            -Pandroid.injected.build.abi=${ABI}
+
+      - name: sign apk with the ci debug key
+        run: |
+          set -euo pipefail
+          ks="$RUNNER_TEMP/ci.keystore"
+          keytool -genkeypair -keystore "$ks" -storepass android -keypass android \
+            -alias ci -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=freshstrike CI"
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          mkdir -p "$RUNNER_TEMP/artifacts"
+          for apk in $(find "$RUNNER_TEMP/cs16/android" -path '*outputs/apk*' -name '*.apk'); do
+            case "$apk" in *unsigned*) out="$RUNNER_TEMP/artifacts/$(basename "$apk" -unsigned.apk).apk";; *) out="$RUNNER_TEMP/artifacts/$(basename "$apk")";; esac
+            "$bt/zipalign" -f -p 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+            "$bt/apksigner" sign --ks "$ks" --ks-pass pass:android --key-pass pass:android \
+              --out "$out" "$RUNNER_TEMP/aligned.apk"
+            "$bt/apksigner" verify --print-certs "$out" | head -3
+          done
+          ls -l "$RUNNER_TEMP/artifacts"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cs16-client-apk
+          path: ${{ runner.temp }}/artifacts/*.apk
+          if-no-files-found: error
