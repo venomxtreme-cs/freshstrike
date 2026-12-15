@@ -54,11 +54,14 @@ void Android_Init( void )
 	jni.getWindowInsets = (*jni.env)->GetMethodID( jni.env, jni.actcls, "getWindowInsets", "()[F" );
 
 	// NextClient hooks. These are optional: an activity without them simply leaves
-	// the method IDs NULL and the wrappers below stay silent.
+	// the method IDs NULL and the wrappers below stay silent. A failed GetMethodID
+	// leaves a pending NoSuchMethodError in ART, and looking up the next method
+	// while one is pending aborts the process (AssertNoPendingExceptionForNewException),
+	// so clear it after every optional lookup.
 	jni.presencePost = (*jni.env)->GetMethodID( jni.env, jni.actcls, "presencePost", "(Ljava/lang/String;)V" );
+	if( (*jni.env)->ExceptionCheck( jni.env ))
+		(*jni.env)->ExceptionClear( jni.env );
 	jni.restartGame = (*jni.env)->GetMethodID( jni.env, jni.actcls, "restartGame", "()V" );
-	// A missing method makes JNI throw NoSuchMethodError; clear it so the engine
-	// keeps running without the hook instead of dying on the next exception check.
 	if( (*jni.env)->ExceptionCheck( jni.env ))
 		(*jni.env)->ExceptionClear( jni.env );
 #endif // !XASH_SDL
