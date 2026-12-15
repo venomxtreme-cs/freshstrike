@@ -119,8 +119,37 @@ What is still missing for a real on-device frame:
    routes: port freevgui's `platform/xash3d-fwgs/{surface,input,clip}.cpp` (public, pinned
    `upstream/freevgui`) and adapt `vgui::SurfaceBase` to VGUI2's backend vtable, or write the
    backend directly on the 25 engine callbacks (smaller, no VGUI1 dependency).
-2. Store it: `dlsym( "vgui::g_pSurfaceNext" )` right after loading `libvgui2.so`.
+   The vtable contract is already extracted — `tools/apk_audit/surface_slots.py` walks the
+   forwarders and prints `method -> slot` (`docs/evidence/surface_slots.txt`): **98 methods,
+   slots `0x10`…`0x318`**, no aliasing:
+
+   | slot | method | slot | method |
+   |---|---|---|---|
+   | 0x10 | `Shutdown` | 0x238 | `GetPopup` |
+   | 0x18 | `RunFrame` | 0x248 | `RecreateContext` |
+   | 0x20 | `GetEmbeddedPanel` | 0x250 | `AddPanel` |
+   | 0x30 | `PushMakeCurrent` | 0x270 | `SolveTraverse` |
+   | 0x40 | `DrawSetColor` | 0x278 | `PaintTraverse` |
+   | 0x50 | `DrawFilledRect` | 0x288 | `GetWorkspaceBounds` |
+   | 0x60 | `DrawLine` | 0x2a0 | `CalculateMouseVisible` |
+   | 0x70 | `DrawSetTextFont` | 0x2a8 | `NeedKBInput` |
+   | 0x98 | `DrawPrintText` | 0x2b8 | `SurfaceGetCursorPos` |
+   | 0xb0 | `DrawFlushText` | 0x2c8 | `DrawTexturedPolygon` |
+   | 0xd0 | `DrawSetTextureFile` | 0x2e0 | `SetLanguage` |
+   | 0x108 | `GetScreenSize` | 0x2f8 | `DrawUpdateRegionTextureBGRA` |
+   | 0x1e0 | `CreateFont` | 0x318 | `AccessChromeHTMLController` |
+2. Store it: `dlsym( "vgui::g_pSurfaceNext" )` (the symbol is exported data, no relink needed)
+   right after loading `libvgui2.so`.
 3. Then painting order is: engine `Paint` → our host → `CVGui::RunFrame` →
    `SurfaceNext::PaintTraverse` → backend → engine draw callbacks → `ref_gles3compat`.
 
 Step 1 is the last host-side blocker for a T1 test APK (`docs/TEST_APK.md`).
+
+## Reproduce
+
+```
+python tools/apk_audit/host_probe.py    <libvgui2_support.so> <libvgui2.so>
+python tools/apk_audit/surface_slots.py <libvgui2.so>
+```
+
+Raw output used here: `docs/evidence/host_probe.txt`, `docs/evidence/surface_slots.txt`.
