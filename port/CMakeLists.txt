@@ -21,6 +21,8 @@ add_library(vgui2_support SHARED
 target_include_directories(vgui2_support PRIVATE
     engine
     vgui2_support/src
+    # stock engine/vgui_api.h (legacy_vguiapi_t) - the ABI InitAPI() must speak
+    ${CMAKE_CURRENT_SOURCE_DIR}/../upstream/xash3d-fwgs/engine
 )
 
 target_compile_options(vgui2_support PRIVATE -fno-exceptions -fno-rtti -fvisibility=hidden -Wall)

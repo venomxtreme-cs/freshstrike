@@ -10,6 +10,7 @@ docs/
   GAMEUI_IN_XASH.md      how the three layers fit + exact call order + failure table
   MODULE_MATRIX.md       EVERY module the dev shipped, with per-module evidence/status
   LIB_MODIFICATIONS.md   per-library binary audit: what he changed inside each .so
+  HOST_PORT.md           what libvgui2_support.so actually is + the InitAPI ABI we must speak
   RENDERING_BACKEND.md   which GL backend the APK loads (GLES3 first) + renderer patches
   APK_CONTENTS.md        every data file added to the two APKs (assets, configs, dex)
   TEST_APK.md            test-on-device plan + repack/sign/install harness (tools/apk_test)
@@ -103,9 +104,12 @@ $ndk  = "$env:LOCALAPPDATA\Android\Sdk\ndk\29.0.13846066"
 Export parity with the reference libraries was checked symbol by symbol:
 `libtier0.so` 45/45 exports, and every `tier0`/`vstdlib` symbol imported by
 `libGameUI.so` (77), `libvgui2.so` (38) and `libsteam_api.so` (38) is covered.
-`libvgui2_support.so` now exports exactly one project symbol, `InitAPI`, like the
-reference host; the whole input path (`Key`/`Mouse`/`MouseMove`/`TextInput`),
-`Paint` and `Shutdown` are wired to the VGUI2 interface vtables.
+`libvgui2_support.so` now exports `InitAPI` (the stock `legacy_vguiapi_t` contract the
+engine calls, with `static_assert`s on every offset) plus `InitAPIEx`, our extended entry
+point for `port/engine/vgui2_host.c`; everything else is hidden. The whole input path
+(`Key`/`Mouse`/`MouseMove`/`TextInput`), `Paint` and `Shutdown` are wired to the VGUI2
+interface vtables. Why the module is not what its name suggests (`841 vgui::` symbols,
+`0 vgui2::`) is in `docs/HOST_PORT.md`.
 
 ## Repo location and cloning
 

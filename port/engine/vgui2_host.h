@@ -59,6 +59,7 @@ int VGui2_LoadHost( const char *moduleName, const char *gamelibdir,
 
 void VGui2_UnloadHost( void );
 const vgui2_host_api_t *VGui2_Host( void );
+int  VGui2_IsLegacy( void );	/* 1 when the module only exports stock InitAPI */
 
 /* convenience wrappers used by the engine */
 int  VGui2_IsActive( void );

@@ -29,11 +29,31 @@
 
 #include "../../engine/vgui2_host.h"
 
+/*
+ * The engine really passes the *stock* Xash3D VGUI support structure
+ * (engine/vgui_api.h, `legacy_vguiapi_t`): vgui_draw.c fills it from
+ * gLegacyEngfuncs, calls InitAPI( &vgui.legacy ) and then reads
+ * legacy.Startup/Shutdown/GetPanel/Paint/Mouse/Key/MouseMove/TextInput.
+ * So InitAPI() must speak that layout -- see the bottom of this file.
+ */
+#include <vgui_api.h>
+
 #include "nk_export.h"
 #include "vgui2_api.h"
 #include "vgui2_glue.h"
 #include "vgui2_input.h"
 #include "vgui2_log.h"
+
+/* ABI guard: the engine reads these fields right after InitAPI() returns, so a
+ * layout change on either side must fail the build, not crash at runtime. */
+static_assert( offsetof( legacy_vguiapi_t, Startup )   == 192, "legacy_vguiapi_t::Startup moved" );
+static_assert( offsetof( legacy_vguiapi_t, Shutdown )  == 200, "legacy_vguiapi_t::Shutdown moved" );
+static_assert( offsetof( legacy_vguiapi_t, GetPanel )  == 208, "legacy_vguiapi_t::GetPanel moved" );
+static_assert( offsetof( legacy_vguiapi_t, Paint )     == 216, "legacy_vguiapi_t::Paint moved" );
+static_assert( offsetof( legacy_vguiapi_t, Mouse )     == 224, "legacy_vguiapi_t::Mouse moved" );
+static_assert( offsetof( legacy_vguiapi_t, Key )       == 232, "legacy_vguiapi_t::Key moved" );
+static_assert( offsetof( legacy_vguiapi_t, MouseMove ) == 240, "legacy_vguiapi_t::MouseMove moved" );
+static_assert( offsetof( legacy_vguiapi_t, TextInput ) == 248, "legacy_vguiapi_t::TextInput moved" );
 
 /* --------------------------------------------------------------------- */
 /* modules                                                               */
@@ -45,6 +65,11 @@ static void *g_gameUIModule;
 static void *g_steamModule;
 static VGui2CreateInterfaceFn g_gameUIFactory;
 static void *g_gameUI;              /* GameUI007 object */
+
+/* Set by InitAPIEx (our richer entry point). The stock InitAPI has no place for
+ * these, so they stay NULL on the reference path -- see NkStartup(). */
+static const char *g_clientlib;
+static void *g_engfuncs;
 
 static void *NkLoadFromGameDir( const char *name )
 {
@@ -154,8 +179,10 @@ static void NkTrySteamApiInit( void )
 /* startup sequence                                                      */
 /* --------------------------------------------------------------------- */
 
-static void NkStartup( const char *clientlib, int width, int height, void *engfuncs )
+static void NkStartup( int width, int height )
 {
+	const char *clientlib = g_clientlib;
+
 	(void)width;
 	(void)height;
 
@@ -242,7 +269,7 @@ static void NkStartup( const char *clientlib, int width, int height, void *engfu
 
 	NkLog( "VGui2_Startup: chegou ate Initialize/Start" );
 	( (InitializeFn)vtbl[2] )( g_gameUI, factories, 3 ); /* slot 2: Initialize */
-	( (StartFn)vtbl[6] )( g_gameUI, engfuncs, 0, NULL ); /* slot 6: Start */
+	( (StartFn)vtbl[6] )( g_gameUI, g_engfuncs, 0, NULL ); /* slot 6: Start */
 
 	if( g_vgui2.surface )
 		ISurface::SetLanguage( g_vgui2.surface, "english" );
@@ -252,7 +279,14 @@ static void NkStartup( const char *clientlib, int width, int height, void *engfu
 /* exported: InitAPI + the VGui2_* entry points the engine uses          */
 /* --------------------------------------------------------------------- */
 
-extern "C" NK_EXPORT void InitAPI( vgui2_host_api_t *api )
+/* --------------------------------------------------------------------- */
+/* exported entry points                                                 */
+/*                                                                       */
+/*   InitAPI( legacy_vguiapi_t * )   <- what the shipped engine calls    */
+/*   InitAPIEx( vgui2_host_api_t * ) <- our extended contract (optional) */
+/* --------------------------------------------------------------------- */
+
+extern "C" NK_EXPORT void InitAPI( legacy_vguiapi_t *api )
 {
 	NkLogOpen();
 
@@ -262,9 +296,43 @@ extern "C" NK_EXPORT void InitAPI( vgui2_host_api_t *api )
 		return;
 	}
 
-	memset( api, 0, sizeof( *api ) );
-
+	/* The engine already zeroed the whole struct and filled the *engine* half
+	 * (DrawInit .. GetKeyModifiers) from gLegacyEngfuncs. Only touch the
+	 * support half, exactly like freevgui's platform/xash3d-fwgs/app.cpp. */
 	api->Startup = NkStartup;
+	api->Shutdown = []() { VGui2GlueShutdown(); };
+	api->GetPanel = []() -> void * { return g_vgui2.panel; };
+	api->Paint = []() { VGui2GluePaint(); };
+	api->Mouse = []( enum VGUI_MouseAction action, int code ) { VGui2Mouse( (int)action, code ); };
+	api->Key = []( enum VGUI_KeyAction action, enum VGUI_KeyCode code ) { VGui2Key( (int)action, (int)code ); };
+	api->MouseMove = []( int x, int y ) { VGui2MouseMove( x, y ); };
+	api->TextInput = []( const char *text ) { VGui2TextInput( text ); };
+}
+
+/*
+ * Extended entry point for our own engine loader (port/engine/vgui2_host.c).
+ * The reference host has no equivalent: it gets the client lib path and the
+ * engine function table from its own build-time knowledge. Keeping this as a
+ * *second* export means the stock contract above stays byte-identical, and a
+ * loader can prefer InitAPIEx when the module provides it.
+ */
+extern "C" NK_EXPORT void InitAPIEx( vgui2_host_api_t *api )
+{
+	NkLogOpen();
+
+	if( !api )
+	{
+		NkLog( "VGui2_Startup: InitAPIEx recebeu api nulo" );
+		return;
+	}
+
+	memset( api, 0, sizeof( *api ));
+
+	api->Startup = []( const char *clientlib, int width, int height, void *engfuncs ) {
+		g_clientlib = clientlib;
+		g_engfuncs = engfuncs;
+		NkStartup( width, height );
+	};
 	api->Shutdown = []() { VGui2GlueShutdown(); };
 	api->Paint = []() { VGui2GluePaint(); };
 	api->GetPanel = []() -> void * { return g_vgui2.panel; };

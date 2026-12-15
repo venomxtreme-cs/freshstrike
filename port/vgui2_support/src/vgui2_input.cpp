@@ -97,6 +97,19 @@ void VGui2Mouse( int action, int code )
 	}
 }
 
+/* NextClient's engine extends the VGUI key code range past KEY_LAST with the
+ * gamepad buttons (values recovered from libvgui2_support.so's DWARF enum).
+ * Stock engine/vgui_api.h stops at KEY_LAST, so the extras are declared here. */
+enum NkGamepadKeyCode
+{
+	NN_VK_XBUTTON_A     = 0x72,
+	NN_VK_XBUTTON_B     = 0x73,
+	NN_VK_XBUTTON_X     = 0x74,
+	NN_VK_XBUTTON_Y     = 0x75,
+	NN_VK_XBUTTON_BLACK = 0x76,
+	NN_VK_XBUTTON_WHITE = 0x77
+};
+
 /* The reference gamepad branch (VGui2_Key+0x2c): only press events of
  * XBUTTON_B / XBUTTON_BLACK / XBUTTON_WHITE enter the NK pad window machine,
  * which walks the panel tree (NkPad_JanelaDeCima/ NkPad_AchaAbas) and posts
@@ -104,7 +117,7 @@ void VGui2Mouse( int action, int code )
  * the vendored vgui::App + panel layer, so it is not reimplemented here yet. */
 static bool IsPadWindowKey( int code )
 {
-	return code == VK_XBUTTON_B || code == VK_XBUTTON_BLACK || code == VK_XBUTTON_WHITE;
+	return code == NN_VK_XBUTTON_B || code == NN_VK_XBUTTON_BLACK || code == NN_VK_XBUTTON_WHITE;
 }
 
 void VGui2Key( int action, int code )

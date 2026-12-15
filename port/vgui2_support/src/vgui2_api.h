@@ -43,51 +43,13 @@
 
 #include <stddef.h>
 
+/* The engine's own enums/struct (VGUI_MouseAction, VGUI_KeyAction, VGUI_KeyCode,
+ * legacy_vguiapi_t). One definition, shared with the host ABI, so nothing can
+ * drift between the support library and the engine. */
+#include <vgui_api.h>
+
 typedef unsigned long VPANEL;
 typedef int HKeySymbol;
-
-/* vgui_api.h VGUI_KeyAction (DWARF: VGUI_KeyAction) */
-enum VGui2KeyAction
-{
-	KA_TYPED = 0,
-	KA_PRESSED = 1,
-	KA_RELEASED = 2
-};
-
-/* vgui_api.h VGUI_KeyCode - values from the reference host's DWARF */
-enum VGui2XashKeyCode
-{
-	VK_SPACE = 0x40,
-	VK_BACKSPACE = 0x41,
-	VK_TAB = 0x42,
-	VK_CAPSLOCK = 0x43,
-	VK_NUMLOCK = 0x44,
-	VK_ESCAPE = 0x45,
-	VK_INSERT = 0x47,
-	VK_DELETE = 0x48,
-	VK_HOME = 0x49,
-	VK_END = 0x4A,
-	VK_PAGEUP = 0x4B,
-	VK_PAGEDOWN = 0x4C,
-	VK_LSHIFT = 0x4E,
-	VK_RSHIFT = 0x4F,
-	VK_LALT = 0x50,
-	VK_RALT = 0x51,
-	VK_LCONTROL = 0x52,
-	VK_RCONTROL = 0x53,
-	VK_UP = 0x57,
-	VK_LEFT = 0x58,
-	VK_DOWN = 0x59,
-	VK_RIGHT = 0x5A,
-	VK_F1 = 0x5B,
-	VK_F12 = 0x66,
-	VK_XBUTTON_A = 0x72,
-	VK_XBUTTON_B = 0x73,
-	VK_XBUTTON_X = 0x74,
-	VK_XBUTTON_Y = 0x75,
-	VK_XBUTTON_BLACK = 0x76,
-	VK_XBUTTON_WHITE = 0x77
-};
 
 /* vgui2::KeyCode - only the values the host passes to IsKeyDown() */
 enum VGui2KeyCode
@@ -100,24 +62,8 @@ enum VGui2KeyCode
 	KC_RCONTROL = 0x54
 };
 
-/* vgui_api.h VGUI_MouseAction (the order the shipped host switches on) */
-enum VGui2MouseAction
-{
-	MA_PRESSED = 0,
-	MA_RELEASED = 1,
-	MA_DOUBLE = 2,
-	MA_WHEEL = 3
-};
-
-/* vgui_api.h VGUI_MouseCode */
-enum VGui2MouseCode
-{
-	MOUSE_LEFT = 0,
-	MOUSE_RIGHT = 1,
-	MOUSE_MIDDLE = 2,
-	MOUSE_WHEEL_UP = 3,
-	MOUSE_WHEEL_DOWN = 4
-};
+/* vgui_api.h VGUI_MouseAction is KA_* / MA_* from <vgui_api.h>; the values the
+ * reference host switches on are MA_PRESSED..MA_WHEEL, same order. */
 
 /* ---------------------------------------------------------------------- */
 /* vtable dispatch                                                        */

@@ -252,9 +252,11 @@ Added to the public `SteamAPI.cpp`: `NextClient_IsRealSteam`, `NextClient_GetLoc
 It links `libcurl` (with the mbedTLS backend) and mbedTLS statically — that is where the
 14 MB come from.
 
-## 7. VGUI2 host — `libvgui2_support.so`
+## 7. Host — `libvgui2_support.so` (a **freevgui** build, not VGUI2)
 
-Not part of any FWGS tree. Sources recorded in the binary:
+Not part of any FWGS tree. Sources recorded in the binary (235 unique, of which 79 belong to
+`3rdparty/freevgui/*` and 29 to `3rdparty/vgui2_support/*`; **none** to `vgui2/src` or
+`vgui_controls`):
 
 ```
 3rdparty/vgui2_support/vgui_int.cpp
@@ -264,11 +266,14 @@ Not part of any FWGS tree. Sources recorded in the binary:
 3rdparty/vgui2_support/vgui2_int.cpp
 3rdparty/vgui2_support/{input.cpp,input.h,surface.cpp,clip.cpp,support.h,vgui.h}
 3rdparty/vgui2_support_vgui2-dev/{include,src}   <- public: kungfulon/vgui2-dev   @ bb7fdba
-3rdparty/freevgui/platform/xash3d-fwgs/...       <- public: FWGS/freevgui         @ 410c35c
+3rdparty/freevgui/**                              <- public: FWGS/freevgui         @ 410c35c
 ```
 
-It exports **1362** symbols (the whole `vgui::` control set), exports **only `InitAPI`** as an
-entry point, and is `dlopen`ed by the engine. It needs only `libdl/libm/libstdc++/libc`.
+The symbol table settles what it is: **841 `vgui::` symbols (freevgui's VGUI1 classes) and
+zero `vgui2::` symbols**, plus `CreateInterface` next to `InitAPI`, with `DT_NEEDED` =
+`libdl/libm/libstdc++/libc` and **0** undefined vgui/vgui2 symbols. It is a self-contained
+freevgui build with the NextClient glue, not a thin loader over `libvgui2.so`. Evidence and the
+consequences are in **`HOST_PORT.md`** (`tools/apk_audit/host_probe.py` reproduces it).
 
 Both public halves are now pinned as submodules (`docs/SOURCE_PINS.md`), so the reconstruction
 starts from real code rather than from headers:
@@ -279,8 +284,14 @@ starts from real code rather than from headers:
 | `kungfulon/fwgs-vgui2-support` | `9186837` | `vgui2_support/src/vgui_int.cpp` with the identical `extern "C" EXPORT_FUNCTION InitAPI( vguiapi_t * )` body, plus `CBaseUI`, `BaseUISurface`, `CGameUIFuncs`, `KeyValues`, `interface.cpp` | 2019, built against VGUI1-era headers; no GameUI007 / NextClient panels |
 
 The dev's five private files sit between the two: they keep the `InitAPI` contract of both
-public trees and add the `GameUI007` module loader (`port/vgui2_support/src/vgui2_api.h` holds
-the vtable offsets used for that).
+public trees, adapt freevgui's `vgui::SurfaceBase` to VGUI2's surface backend, and add the
+`GameUI007` module loader (`port/vgui2_support/src/vgui2_api.h` holds the vtable offsets used
+for that).
+
+`InitAPI` speaks the **stock** `legacy_vguiapi_t` (`engine/vgui_api.h`), not a NextClient struct
+— the engine fills it from `gLegacyEngfuncs` and reads `.Startup` at offset 192 right after the
+call. `port/vgui2_support/src/vgui2_startup.cpp` now implements exactly that (with
+`static_assert`s on all eight offsets) and additionally exports `InitAPIEx` for our own loader.
 
 ## 8. VGUI2 — `libvgui2.so`
 

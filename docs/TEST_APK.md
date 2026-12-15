@@ -65,3 +65,7 @@ No device is attached at the moment (`adb devices` is empty), so T1 needs one.
   T1 without that patch will start but show "game directory not found".
 * `extractNativeLibs` is true in both APKs (libs are deflated), so `zipalign -p` is only a
   safety measure; apksigner still needs the aligned archive.
+* The host is loadable but cannot paint yet: `libvgui2.so`'s `SurfaceNext` forwards through the
+  exported `vgui::g_pSurfaceNext` pointer, which is NULL until a host installs its own drawing
+  backend (`docs/HOST_PORT.md`). Without it the menu hierarchy is built and input works, but the
+  screen stays black.
