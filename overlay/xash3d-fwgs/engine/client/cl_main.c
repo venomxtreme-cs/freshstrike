@@ -21,6 +21,9 @@ GNU General Public License for more details.
  *   - CL_Shutdown()  -> CL_PresenceShutdown(), Hitch_Shutdown()
  *   - Host_ClientFrame() -> Hitch_Begin() around the frame, CL_PresenceFrame()
  *     before Hitch_End()
+ *   - NET_GetQueryLatencyMs() + "ping" Info_SetValueForKeyf in
+ *     CL_ParseStatusMessage / CL_ParseGoldSrcStatusMessage (server browser
+ *     query round-trip time from CL_ServerQueryTrack entries)
  * Everything else is stock FWGS at the pinned commit.
  */
 
@@ -2063,6 +2066,9 @@ static void CL_FixupColorStringsForInfoString( const char *in, char *out, size_t
 	*out = '\0';
 }
 
+// NextClient: query RTT lookup, defined next to the server-query tracking code
+static int NET_GetQueryLatencyMs( netadr_t adr );
+
 /*
 =================
 CL_ParseStatusMessage
@@ -2101,6 +2107,12 @@ static void CL_ParseStatusMessage( netadr_t from, sizebuf_t *msg )
 	// sanity check
 	if( maxcl > MAX_CLIENTS || numcl > MAX_CLIENTS || numcl > maxcl || i != PROTOCOL_VERSION )
 		return;
+
+	// NextClient: attach the measured query RTT as "ping" when known
+	int ping = NET_GetQueryLatencyMs( from );
+
+	if( ping >= 0 )
+		Info_SetValueForKeyf( infostring, "ping", sizeof( infostring ), "%i", ping );
 
 	UI_AddServerToList( from, infostring );
 }
@@ -2295,6 +2307,48 @@ static void CL_ServerQueryComplete( netadr_t from )
 	}
 }
 
+/*
+=================
+NET_GetQueryLatencyMs
+
+Returns the round-trip time in whole milliseconds (1..9999) for the tracked
+server query sent to adr, consuming the tracking entry; returns -1 when the
+address has no pending query. CL_ServerQueryTrack stores the deadline as
+expire_time = send_time + SERVER_QUERY_TIMEOUT, so the send time is recovered
+from it without changing server_query_t.
+=================
+*/
+static int NET_GetQueryLatencyMs( netadr_t adr )
+{
+	server_query_t **link = &cls.server_queries[CL_ServerQueryHash( adr )];
+
+	for( ; *link; link = &( *link )->next )
+	{
+		server_query_t *query = *link;
+		double sent_time, latency_ms;
+		int ms;
+
+		if( !NET_CompareAdr( query->adr, adr ))
+			continue;
+
+		sent_time = query->expire_time - SERVER_QUERY_TIMEOUT;
+		latency_ms = ( host.realtime - sent_time ) * 1000.0;
+
+		*link = query->next;
+		Mem_Free( query );
+
+		if( latency_ms < 0.0 )
+			latency_ms = 0.0;
+		if( latency_ms > 9999.0 )
+			latency_ms = 9999.0;
+
+		ms = (int)( latency_ms + 0.5 );
+		return ( ms > 1 ) ? ms : 1;
+	}
+
+	return -1;
+}
+
 static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolean legacy_format )
 {
 	static char	s[512+8];
@@ -2397,6 +2451,12 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
 		*replace = ' '; // find a better replacement?
 
 	Info_SetValueForKey( s, "host", host, sizeof( s ));
+
+	// NextClient: attach the measured query RTT as "ping" when known
+	int ping = NET_GetQueryLatencyMs( from );
+
+	if( ping >= 0 )
+		Info_SetValueForKeyf( s, "ping", sizeof( s ), "%i", ping );
 
 	// tell mainui about server
 	UI_AddServerToList( from, s );

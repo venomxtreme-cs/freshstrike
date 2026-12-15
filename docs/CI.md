@@ -50,10 +50,14 @@ The workflow builds the pinned upstream trees, then overlays this repo on top be
 2. **`overlay/xash3d-fwgs/`** — copied over the engine tree if present. This is where the
    engine patch set lands: `vgui_draw.c` (VGUI ABI + `InitAPI` probe), `ref_common.c`
    (renderer order), `vid_sdl2.c` (custom render resolution), `filesystem/android.c`
-   (asset index), `android.c` (JNI hooks), `in_joy.c`/`voice.c`/`soundlib`,
+   (asset index), `android.c` (JNI hooks), `in_joy.c`/`soundlib`,
    `cl_hitch.c` (frame-hitch profiler) and `cl_presence.c` (presence publisher),
-   both hooked from `cl_main.c`, `mod_bmodel.c` (reachable clipnode bound),
-   `dll_int/cl_game.c` (SteamID helpers + `pfnGetPlayerInfo`),
+   both hooked from `cl_main.c` (which also adds the server-query `ping` key via
+   `NET_GetQueryLatencyMs`), `common/masterlist.c` (query RTT tracking),
+   `mod_bmodel.c` (reachable clipnode bound),
+   `dll_int/cl_game.c` (SteamID helpers + `pfnGetPlayerInfo` + voice tweak wrappers),
+   `common/ivoicetweak.h` + `engine/client/voice.h` + `engine/client/sound/voice.c`
+   (NextClient voice tweak ABI, microphone loopback test and `voice_micboost`),
    `parse/cl_parse.c` (`svc_print` status hook),
    and `XashActivity.java` (`presencePost` /
    `restartGame` app-shell hooks; no MOTD).

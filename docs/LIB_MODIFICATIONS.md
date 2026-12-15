@@ -107,7 +107,7 @@ Other stock files:
 | `input/in_touch.c` | `IN_TouchVGui2Frame`, `Touch_EditorInMenu` |
 | `sound/s_main.c` | `S_NkThreadMix` |
 | `sound/s_stream.c` | `S_NkEntrouNoJogo`, `S_NkMusicaDoServidor`, `S_NkTocandoMusicaDoServidor` |
-| `sound/voice.c` | `Voice_TweakStart/GetControl/SetControl/Active/SpeakingVolume`, `Voice_Diag_f` |
+| `sound/voice.c` | `Voice_TweakStart/GetControl/SetControl/Active/SpeakingVolume` (ported, see `ENGINE_PATCHES.md`), `Voice_Diag_f` (developer diagnostic, not ported) |
 | `soundlib/snd_mp3.c` | `FS_ReadMpg`, `FS_SeekMpg`, `NK_ReadMpgMem`, `NK_SeekMpgMem` |
 | `common/cmd.c` | `Cmd_NkUserconfigTirar_f` |
 | `common/host.c` | `Host_NkConfigMudou`, `Host_ProfLog` |
@@ -355,7 +355,7 @@ private files of glue over two public projects**, not a rewrite, and there is a 
 | engine_mini adapter | 2 | 0 | open |
 | gameui main body (Browser is public) | 0 | 5 | open |
 | steam proxy base | 0 | 0 | open |
-| **engine patch set** | **9** | **28** | open — 2 of 9 new files done (`cl_hitch.c`, `cl_presence.c` + `cl_main.c` hooks), stock patches started (`mod_bmodel.c` clipnode bound, `cl_game.c` SteamID helpers + player-info IDs, `cl_parse.c` status hook, `XashActivity.java` app shell), rest open |
+| **engine patch set** | **9** | **28** | open — 2 of 9 new files done (`cl_hitch.c`, `cl_presence.c` + `cl_main.c` hooks), stock patches started (`mod_bmodel.c` clipnode bound, `cl_game.c` SteamID helpers + player-info IDs + voice tweak wrappers, `cl_parse.c` status hook, `cl_main.c` + `masterlist.c` query-RTT `ping` keys, `ivoicetweak.h`/`voice.h`/`voice.c` voice tweak ABI + microphone loopback + `voice_micboost`, `XashActivity.java` app shell), rest open |
 | filesystem asset index | 0 | 1 | open |
 | **renderers (gles3compat, gles1, gl4es)** | 0 | **3** | open |
 | engine loader (`port/engine`) | 0 | 0 | **done** |

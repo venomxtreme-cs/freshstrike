@@ -22,6 +22,8 @@ GNU General Public License for more details.
  *     "*sid" / "*steamid" / "sid" / "steamid" / "*guid" / "guid" userinfo
  *     keys, a per-slot cache, hashedcdkey, or (for the local player) cls.steamid;
  *     bots get a synthetic 0xBAD id derived from the entity number.
+ *   - IVoiceTweak wrappers call the voice.c tweak implementation and the
+ *     interface gains its fifth entry GetSpeakingVolume (NextClient ABI).
  * Everything else is stock FWGS at the pinned commit.
  */
 
@@ -3817,7 +3819,7 @@ Voice_StartVoiceTweakMode
 */
 static int GAME_EXPORT Voice_StartVoiceTweakMode( void )
 {
-	return 0;
+	return Voice_TweakStart();
 }
 
 /*
@@ -3828,6 +3830,7 @@ Voice_EndVoiceTweakMode
 */
 static void GAME_EXPORT Voice_EndVoiceTweakMode( void )
 {
+	Voice_TweakEnd();
 }
 
 /*
@@ -3838,6 +3841,7 @@ Voice_SetControlFloat
 */
 static void GAME_EXPORT Voice_SetControlFloat( VoiceTweakControl iControl, float value )
 {
+	Voice_TweakSetControl( iControl, value );
 }
 
 /*
@@ -3848,7 +3852,19 @@ Voice_GetControlFloat
 */
 static float GAME_EXPORT Voice_GetControlFloat( VoiceTweakControl iControl )
 {
-	return 1.0f;
+	return Voice_TweakGetControl( iControl );
+}
+
+/*
+=================
+Voice_GetSpeakingVolume
+
+NextClient extension: current microphone loopback peak for the UI meter.
+=================
+*/
+static int GAME_EXPORT Voice_GetSpeakingVolume( void )
+{
+	return Voice_TweakSpeakingVolume();
 }
 
 static void GAME_EXPORT VGui_ViewportPaintBackground( int extents[4] )
@@ -4011,6 +4027,7 @@ static IVoiceTweak gVoiceApi =
 	Voice_EndVoiceTweakMode,
 	Voice_SetControlFloat,
 	Voice_GetControlFloat,
+	Voice_GetSpeakingVolume,
 };
 
 // engine callbacks
