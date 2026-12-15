@@ -295,7 +295,7 @@ call. `port/vgui2_support/src/vgui2_startup.cpp` now implements exactly that (wi
 
 ## 8. VGUI2 — `libvgui2.so`
 
-91/91 sources are the SDK at `c9f95e6`; the only addition is
+91/91 sources are the SDK at `7950219`; the only addition is
 `vgui2/surfacelib/StbFont.{cpp,h}` (plus `stb_truetype.h`). So the Android build really does
 use the stb font path, as `VGUI2_RENDERING.md` predicted. `DT_NEEDED` lists `libGLESv2.so`
 but the library imports **no** GL/EGL entry points — a declared-but-unused dependency.

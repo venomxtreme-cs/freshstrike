@@ -63,3 +63,14 @@ foreach(shim tier0 vstdlib)
         message(STATUS "shims/${shim}: not present yet (see docs/OTHER_MODULES.md)")
     endif()
 endforeach()
+
+# ---------------------------------------------------------------------------
+# NextClient GameUI + vgui2 (Android)
+#
+# Built from the public NextClient gameui tree and ncl-hl1-source-sdk. Source
+# roots are cache variables so CI can clone them into a scratch directory and
+# local builds can use upstream/ directly.
+# ---------------------------------------------------------------------------
+if(ANDROID)
+    add_subdirectory(gameui)
+endif()

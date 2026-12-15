@@ -7,8 +7,8 @@ commit and the never-published parts, see below).
 | Submodule | URL | Pin | Date | Why this one |
 |---|---|---|---|---|
 | `upstream/NextClient` | `https://github.com/CS-NextClient/NextClient` (**public**) | `1b0c7bd4593ea7e59479b584c47c8cf6939ed3f4` | 2026-12-12 | `main` tip at extraction time; GameUI 2.4.0, `GameUINext004` / `ServerBrowserEx001` |
-| `upstream/NclNitroApi` | `https://github.com/CS-NextClient/NclNitroApi` (**public**) | `ea8b002773d7d7e5c8362c6ba791b1aec460f78e` | 2026-10-03 | the Nitro account/backend repo the dev's tree used; its `dep/` pins the SDK below |
-| `upstream/ncl-hl1-source-sdk` | `https://github.com/CS-NextClient/ncl-hl1-source-sdk` (**public**) | `c9f95e6f91f67d79002a79df13244a7538ab799f` | — | **the SDK commit the reference APK was built from** (gitlink recorded in NclNitroApi). vgui2 / tier1 / tier2 / public sources |
+| `upstream/NclNitroApi` | `https://github.com/CS-NextClient/NclNitroApi` (**public**) | `ea8b002773d7d7e5c8362c6ba791b1aec460f78e` | 2026-10-03 | the Nitro account/backend repo the dev's tree used; its `dep/` records the older Linux-port SDK pin (`c9f95e6`) |
+| `upstream/ncl-hl1-source-sdk` | `https://github.com/CS-NextClient/ncl-hl1-source-sdk` (**public**) | `795021995fe9b0ef94fb0cbc1cb6fb269372011b` | 2026-11-19 | NextClient's `dep/ncl-hl1-source-sdk` gitlink / `main` (`support map prefix search and dialog context menus`). Supplies vgui2 / tier1 / tier2 / public sources and the GameUI-required headers |
 | `upstream/cs16-client` | `https://github.com/Velaron/cs16-client` (**public**) | `bb60674c120ae9bf8fa7854018bea8a77e71c17f` | 2026-08-24 | exact commit in the reference APK name `CS16Client_1.35-bb60674.apk` |
 | `upstream/vgui2-dev` | `https://github.com/kungfulon/vgui2-dev` (**public**) | `bb7fdba43994bf27934d75d5031d917a448e1010` | 2022-11-08 | the `vgui2_support_vgui2-dev` package the host vendored: same header set, and `src/Panel.cpp` + `src/VGui2Interfaces.cpp` + `src/KeyValues.cpp` are exactly the DWARF-listed files |
 | `upstream/xash3d-fwgs` | `https://github.com/FWGS/xash3d-fwgs` (**public**) | `f31b8c3b0cb6290c666222348d8ff2b1ba2f6e26` | 2026-12-09 | closest reproducible commit to the reference engine (see caveat) |
@@ -22,7 +22,7 @@ cross-checking the DWARF paths against the public repos at the pins above:
 
 | Missing | Proof | Consequence |
 |---|---|---|
-| `ncl-hl1-source-sdk/android_stubs/{tier0,vstdlib}` | the SDK at `c9f95e6` has no `android_stubs/` directory at all | the shims are reconstructed in `port/shims/` (see `OTHER_MODULES.md`) |
+| `ncl-hl1-source-sdk/android_stubs/{tier0,vstdlib}` | the SDK at `7950219` has no `android_stubs/` directory at all | the shims are reconstructed in `port/shims/` (see `OTHER_MODULES.md`) |
 | `nextclient/gameui/src/Account/*` (`NkAccount`, `NkHttp`, `NkJson`, `NkAvatares`, `NkAvatarSteam`) | paths are in `libGameUI.so`'s DWARF, but `nextclient/gameui/src` in the public tree has no `Account/` and the full history (478 commits) never had it | the account/friends UI has to be re-created or obtained from the dev |
 | `nextclient/steam_api_proxy/src/api_impl/{NkVoice,AvatarDownloader,AvatarPublisher,CustomAvatarStore,SteamFriendsProxy,...}` | only `SteamAPI.cpp` is public; DWARF lists the rest | the Steam proxy's friends/avatar/voice parts are binary-only |
 | `cs16-client/cl_dll/nk/*` (47 files) | public `cs16-client` has no `cl_dll/nk`; the paths only exist in `libclient_android_arm64.so` | the HUD suite (radar/crosshair/killfeed/avatars) is binary-only, see `HUD_AND_RADAR.md` |
@@ -66,6 +66,18 @@ NextClient's own submodules (`dep/ncl-hl1-source-sdk`, `vcpkg`) are pinned by th
 `git submodule update --init --recursive` gets them. To make the VGUI2 work land in your
 account, run `tools/remap_submodules.ps1` (or `.sh`), which points
 `dep/ncl-hl1-source-sdk` at your fork.
+
+### GameUI build dependencies (public, pinned in CI)
+
+The NextClient GameUI CMake port (`port/gameui/CMakeLists.txt`) takes these public
+upstream checkouts as source-root cache variables; `.github/workflows/build-apks.yml`
+fetches them at the exact commits below before configuring:
+
+| Dependency | Public URL | Pin | Why |
+|---|---|---|---|
+| `taocpp/json` | `https://github.com/taocpp/json` | `330129305f15fbfba5e0716db25e245f0b4d8b0f` (tag `1.0.0-beta.14`) | GameUI config/account JSON |
+| `taocpp/PEGTL` | `https://github.com/taocpp/PEGTL` | `d59d07a84cd437e2047c8303387c274587698aa9` (tag `3.2.9`) | parser headers required by taocpp/json |
+| `concurrencpp` | `https://github.com/David-Haim/concurrencpp` | `7a88f5401e15e1b64acae70077e40df1a5a9f6bf` (tag `v.0.1.7`) | async task runtime used by GameUI |
 
 ## Caveat: the reference engine commit is not public
 

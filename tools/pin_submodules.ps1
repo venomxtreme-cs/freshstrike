@@ -12,12 +12,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# Every module the port consumes. The SDK pin is the one NclNitroApi shipped with
-# (that is what the reference APK was built against), not the SDK's own main tip.
+# Every module the port consumes. The SDK pin is the one NextClient's submodule
+# points at (main with the map-prefix/dialog-context additions GameUI expects).
 $pins = [ordered]@{
     'upstream/NextClient'          = '1b0c7bd4593ea7e59479b584c47c8cf6939ed3f4'
     'upstream/NclNitroApi'         = 'ea8b002773d7d7e5c8362c6ba791b1aec460f78e'
-    'upstream/ncl-hl1-source-sdk'  = 'c9f95e6f91f67d79002a79df13244a7538ab799f'
+    'upstream/ncl-hl1-source-sdk'  = '795021995fe9b0ef94fb0cbc1cb6fb269372011b'
     'upstream/vgui2-dev'           = 'bb7fdba43994bf27934d75d5031d917a448e1010'
     'upstream/cs16-client'         = 'bb60674c120ae9bf8fa7854018bea8a77e71c17f'
     'upstream/xash3d-fwgs'         = 'f31b8c3b0cb6290c666222348d8ff2b1ba2f6e26'

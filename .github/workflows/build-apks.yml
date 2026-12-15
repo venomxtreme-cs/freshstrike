@@ -36,6 +36,12 @@ permissions:
 env:
   XASH_SHA: f31b8c3b0cb6290c666222348d8ff2b1ba2f6e26
   CS16_SHA: bb60674c120ae9bf8fa7854018bea8a77e71c17f
+  # NextClient GameUI + vgui2 sources (public upstreams, built by port/gameui)
+  NEXTCLIENT_SHA: 1b0c7bd4593ea7e59479b584c47c8cf6939ed3f4
+  NCL_SDK_SHA: 795021995fe9b0ef94fb0cbc1cb6fb269372011b
+  TAOCPP_JSON_SHA: 330129305f15fbfba5e0716db25e245f0b4d8b0f
+  PEGTL_SHA: d59d07a84cd437e2047c8303387c274587698aa9
+  CONCURRENCPP_SHA: 7a88f5401e15e1b64acae70077e40df1a5a9f6bf
   NDK_VERSION: 29.0.14206865
   NDK_CS16: 28.2.13676358
   ABI: ${{ inputs.abi || 'arm64-v8a armeabi-v7a' }}
@@ -145,17 +151,55 @@ jobs:
           python3 tools/ci/patch_android_abis.py engine \
             "$RUNNER_TEMP/xash/android/app/build.gradle.kts" ${ABI}
 
+      - name: fetch nextclient gameui sources at pin
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/ncl"
+          mkdir -p "$RUNNER_TEMP/ncl"
+          fetch_pin() {
+            url="$1"; dir="$2"; sha="$3"
+            git -C "$dir" init -q
+            git -C "$dir" remote add origin "$url"
+            git -C "$dir" fetch -q --depth 1 "$url" "$sha"
+            git -C "$dir" checkout -q FETCH_HEAD
+          }
+          # NextClient's gameui only needs the nextclient/ and dep/ trees that
+          # port/gameui stages; skip the large vendored dep trees (SDL2, curl...).
+          mkdir -p "$RUNNER_TEMP/ncl/NextClient"
+          git -C "$RUNNER_TEMP/ncl/NextClient" init -q
+          git -C "$RUNNER_TEMP/ncl/NextClient" remote add origin https://github.com/CS-NextClient/NextClient.git
+          git -C "$RUNNER_TEMP/ncl/NextClient" sparse-checkout init --cone
+          git -C "$RUNNER_TEMP/ncl/NextClient" sparse-checkout set \
+            nextclient/gameui nextclient/packages nextclient/goldsrc_abi \
+            nextclient/client_mini nextclient/engine_mini nextclient/launcher/include \
+            dep/nitro_utils dep/stb
+          git -C "$RUNNER_TEMP/ncl/NextClient" fetch -q --depth 1 --filter=blob:none \
+            https://github.com/CS-NextClient/NextClient.git "$NEXTCLIENT_SHA"
+          git -C "$RUNNER_TEMP/ncl/NextClient" checkout -q FETCH_HEAD
+          mkdir -p "$RUNNER_TEMP/ncl/sdk" "$RUNNER_TEMP/ncl/taocpp-json" "$RUNNER_TEMP/ncl/PEGTL" "$RUNNER_TEMP/ncl/concurrencpp"
+          fetch_pin https://github.com/CS-NextClient/ncl-hl1-source-sdk.git "$RUNNER_TEMP/ncl/sdk" "$NCL_SDK_SHA"
+          fetch_pin https://github.com/taocpp/json.git "$RUNNER_TEMP/ncl/taocpp-json" "$TAOCPP_JSON_SHA"
+          fetch_pin https://github.com/taocpp/PEGTL.git "$RUNNER_TEMP/ncl/PEGTL" "$PEGTL_SHA"
+          fetch_pin https://github.com/David-Haim/concurrencpp.git "$RUNNER_TEMP/ncl/concurrencpp" "$CONCURRENCPP_SHA"
+
       - name: build our nextclient libraries
         run: |
           set -euo pipefail
+          strip="$ANDROID_HOME/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
           for abi in ${ABI}; do
             cmake -B "$RUNNER_TEMP/port-xash-$abi" -S port -G Ninja \
               -DXASH_ENGINE_ROOT="$RUNNER_TEMP/xash" \
+              -DNEXTCLIENT_ROOT="$RUNNER_TEMP/ncl/NextClient" \
+              -DNCL_SDK_SOURCE_ROOT="$RUNNER_TEMP/ncl/sdk" \
+              -DTAOCPP_JSON_ROOT="$RUNNER_TEMP/ncl/taocpp-json" \
+              -DTAOCPP_PEGTL_ROOT="$RUNNER_TEMP/ncl/PEGTL" \
+              -DCONCURRENCPP_ROOT="$RUNNER_TEMP/ncl/concurrencpp" \
               -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/${NDK_VERSION}/build/cmake/android.toolchain.cmake" \
               -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-21 -DCMAKE_BUILD_TYPE=Release
             cmake --build "$RUNNER_TEMP/port-xash-$abi"
             mkdir -p "$RUNNER_TEMP/xash/android/app/src/main/jniLibs/$abi"
             find "$RUNNER_TEMP/port-xash-$abi" -name '*.so' -exec cp -v {} "$RUNNER_TEMP/xash/android/app/src/main/jniLibs/$abi/" \;
+            "$strip" --strip-unneeded "$RUNNER_TEMP/xash/android/app/src/main/jniLibs/$abi/"*.so
           done
 
       - name: build apk
@@ -239,6 +283,7 @@ jobs:
           reqs=""
           for abi in ${ABI}; do
             reqs="$reqs --require lib/${abi}/libvgui2_support.so --require lib/${abi}/libtier0.so --require lib/${abi}/libvstdlib.so --require lib/${abi}/libxash.so"
+            reqs="$reqs --require lib/${abi}/libGameUI.so --require lib/${abi}/libvgui2.so --require lib/${abi}/libsteam_api.so"
           done
           python3 tools/ci/apk_manifest.py "$apk" $reqs
 
@@ -345,17 +390,53 @@ jobs:
           curl -sSL "https://codeload.github.com/FWGS/xash3d-fwgs/tar.gz/${XASH_SHA}" \
             | tar xz -C "$RUNNER_TEMP/xash" --strip-components=1
 
+      - name: fetch nextclient gameui sources at pin
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/ncl"
+          mkdir -p "$RUNNER_TEMP/ncl"
+          fetch_pin() {
+            url="$1"; dir="$2"; sha="$3"
+            git -C "$dir" init -q
+            git -C "$dir" remote add origin "$url"
+            git -C "$dir" fetch -q --depth 1 "$url" "$sha"
+            git -C "$dir" checkout -q FETCH_HEAD
+          }
+          mkdir -p "$RUNNER_TEMP/ncl/NextClient"
+          git -C "$RUNNER_TEMP/ncl/NextClient" init -q
+          git -C "$RUNNER_TEMP/ncl/NextClient" remote add origin https://github.com/CS-NextClient/NextClient.git
+          git -C "$RUNNER_TEMP/ncl/NextClient" sparse-checkout init --cone
+          git -C "$RUNNER_TEMP/ncl/NextClient" sparse-checkout set \
+            nextclient/gameui nextclient/packages nextclient/goldsrc_abi \
+            nextclient/client_mini nextclient/engine_mini nextclient/launcher/include \
+            dep/nitro_utils dep/stb
+          git -C "$RUNNER_TEMP/ncl/NextClient" fetch -q --depth 1 --filter=blob:none \
+            https://github.com/CS-NextClient/NextClient.git "$NEXTCLIENT_SHA"
+          git -C "$RUNNER_TEMP/ncl/NextClient" checkout -q FETCH_HEAD
+          mkdir -p "$RUNNER_TEMP/ncl/sdk" "$RUNNER_TEMP/ncl/taocpp-json" "$RUNNER_TEMP/ncl/PEGTL" "$RUNNER_TEMP/ncl/concurrencpp"
+          fetch_pin https://github.com/CS-NextClient/ncl-hl1-source-sdk.git "$RUNNER_TEMP/ncl/sdk" "$NCL_SDK_SHA"
+          fetch_pin https://github.com/taocpp/json.git "$RUNNER_TEMP/ncl/taocpp-json" "$TAOCPP_JSON_SHA"
+          fetch_pin https://github.com/taocpp/PEGTL.git "$RUNNER_TEMP/ncl/PEGTL" "$PEGTL_SHA"
+          fetch_pin https://github.com/David-Haim/concurrencpp.git "$RUNNER_TEMP/ncl/concurrencpp" "$CONCURRENCPP_SHA"
+
       - name: build our nextclient libraries
         run: |
           set -euo pipefail
+          strip="$ANDROID_HOME/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
           for abi in ${ABI}; do
             cmake -B "$RUNNER_TEMP/port-cs16-$abi" -S port -G Ninja \
               -DXASH_ENGINE_ROOT="$RUNNER_TEMP/xash" \
+              -DNEXTCLIENT_ROOT="$RUNNER_TEMP/ncl/NextClient" \
+              -DNCL_SDK_SOURCE_ROOT="$RUNNER_TEMP/ncl/sdk" \
+              -DTAOCPP_JSON_ROOT="$RUNNER_TEMP/ncl/taocpp-json" \
+              -DTAOCPP_PEGTL_ROOT="$RUNNER_TEMP/ncl/PEGTL" \
+              -DCONCURRENCPP_ROOT="$RUNNER_TEMP/ncl/concurrencpp" \
               -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/${NDK_VERSION}/build/cmake/android.toolchain.cmake" \
               -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-21 -DCMAKE_BUILD_TYPE=Release
             cmake --build "$RUNNER_TEMP/port-cs16-$abi"
             mkdir -p "$RUNNER_TEMP/cs16/android/app/src/main/jniLibs/$abi"
             find "$RUNNER_TEMP/port-cs16-$abi" -name '*.so' -exec cp -v {} "$RUNNER_TEMP/cs16/android/app/src/main/jniLibs/$abi/" \;
+            "$strip" --strip-unneeded "$RUNNER_TEMP/cs16/android/app/src/main/jniLibs/$abi/"*.so
           done
 
       - name: build apk
@@ -412,6 +493,7 @@ jobs:
           reqs=""
           for abi in ${ABI}; do
             reqs="$reqs --require lib/${abi}/libvgui2_support.so --require lib/${abi}/libtier0.so --require lib/${abi}/libvstdlib.so"
+            reqs="$reqs --require lib/${abi}/libGameUI.so --require lib/${abi}/libvgui2.so --require lib/${abi}/libsteam_api.so"
           done
           python3 tools/ci/apk_manifest.py "$apk" $reqs
 

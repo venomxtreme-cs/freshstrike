@@ -87,9 +87,9 @@ half of NextClient's Android build is public and half never was:
 | `libtier0.so`, `libvstdlib.so` (Android shims GameUI/vgui2/steam_api link against) | our `port/shims` | **built** |
 | engine, filesystem, menu, three GLES renderers | `xash3d-fwgs` pin | **built** (stock) |
 | `cl_dll`, ReGameDLL_CS, `mainui_cpp`, yapb | `cs16-client` pin | **built** (stock) |
-| NextClient GameUI (`libGameUI.so`, GameUI 2.4.0) | `CS-NextClient/NextClient` pin — public, but its CMake is Windows/x86-32 + vcpkg, no Android preset or triplet | **not built yet** — needs the Android port in `docs/NEXTCLIENT_PATCHES.md` §1–§2 |
-| `libvgui2.so` (runtime GameUI links to) | `ncl-hl1-source-sdk` pin, `vgui2/src` — needs `optic`, `steam_api`, `tier0/1`, `OpenGL::GL`, Win32 input | **not built yet** |
-| `libsteam_api.so` (NextClient Steam proxy) | `nextclient/steam_api_proxy` — pulls cpr/curl/mbedtls | **not built yet** |
+| NextClient GameUI (`libGameUI.so`, GameUI 2.4.0) | `CS-NextClient/NextClient` pin — built by our Android CMake port in `port/gameui/` with SDK/NextClient overlays; private `Nk*`/`Account/*` modules are not in the public tree and still need Ghidra-based reimplementation | **built** (partial: public modules + overlays) |
+| `libvgui2.so` (runtime GameUI links to) | `ncl-hl1-source-sdk` pin `7950219`, `vgui2/src` — text delegated to engine surface (no font surfacelib yet) | **built** |
+| `libsteam_api.so` (NextClient Steam links) | our `port/gameui/android/steam_api_stub.cpp` — offline apps/utils/matchmaking stand-in; real `steam_api_proxy` still pending | **built** (offline stub) |
 | NextClient HUD (`cl_dll/nk`, 47 files: radar, killfeed, avatars) | **not public** — exists only inside the shipped `libclient_android_arm64.so` | **cannot be compiled from source at all** |
 | `Nk*` menu pages (`mainui_cpp/menus`) | **not public** — same reason | **cannot be compiled from source at all** |
 | NextClient assets (`cstrike/`, `platform/`) | `CS-NextClient/NextClient` `assets/` (Git LFS) | copyable; the game reads them from external storage, not from APK assets |
@@ -100,8 +100,10 @@ published, and the only place they exist is the developer's binary. Adding them 
 reimplementing them from the reverse-engineered evidence in `HUD_AND_RADAR.md`.
 
 `tools/ci/apk_manifest.py` now runs in both jobs and fails the build if `libvgui2_support.so`,
-`libtier0.so`, `libvstdlib.so` (and `libxash.so` for the engine APK) are not inside the artifact,
-so the pipeline cannot silently regress to a stock APK.
+`libtier0.so`, `libvstdlib.so`, `libGameUI.so`, `libvgui2.so`, `libsteam_api.so` (and
+`libxash.so` for the engine APK) are not inside the artifact, so the pipeline cannot silently
+regress to a stock APK. The copied native libraries are stripped with the NDK `llvm-strip`
+before packaging because the GameUI build retains DWARF sections in Release.
 
 ## Engine build details the workflow relies on
 
