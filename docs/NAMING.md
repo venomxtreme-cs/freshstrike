@@ -40,7 +40,9 @@ Functions follow the same rule: `CL_NkPresencaInit` → `CL_PresenceInit`,
 The console command `nk_userconfig_tirar`, the file names `userconfig.cfg` /
 `userconfig.cfg.bak_nkmenu` and the comment prefix are shipped contracts and keep their
 original strings (see below). All new console and file messages are English. The developer's
-`Host_ProfLog` is a no-op `ret` stub and is not ported.
+`Host_ProfLog` is a no-op `ret` stub and is not ported. The HTTP memory helpers
+(`HTTP_SubmitToMemory`, `HTTP_PostToMemory`, `HTTP_RequestToMemory`, `HTTP_GetToMemory`)
+already use English names in the developer's `net_http_xash.c` and keep them unchanged.
 
 ## Engine: app-shell JNI
 

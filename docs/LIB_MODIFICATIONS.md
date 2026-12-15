@@ -111,7 +111,7 @@ Other stock files:
 | `soundlib/snd_mp3.c` | `FS_ReadMpg`, `FS_SeekMpg`, `NK_ReadMpgMem`, `NK_SeekMpgMem` |
 | `common/cmd.c` | `Cmd_NkUserconfigTirar_f` (ported as `Cmd_UserconfigComment_f`; command string `nk_userconfig_tirar` stays verbatim, see `ENGINE_PATCHES.md`) |
 | `common/host.c` | `Host_NkConfigMudou` (ported as `Host_ConfigChanged`, see `ENGINE_PATCHES.md`), `Host_ProfLog` (no-op `ret` stub, not ported) |
-| `common/http/net_http_xash.c` | `HTTP_RequestToMemory`, `HTTP_PostToMemory`, `HTTP_SubmitToMemory` |
+| `common/http/net_http_xash.c` | `HTTP_RequestToMemory`, `HTTP_PostToMemory`, `HTTP_SubmitToMemory`, `HTTP_GetToMemory` (ported, see `ENGINE_PATCHES.md`) |
 | `common/masterlist.c` | `NET_GetQueryLatencyMs` |
 | `common/mod_bmodel.c` | `NK_MaxClipNode16_r`, `NK_MaxClipNode32_r` |
 | `dll_int/ref_common.c` | **no new symbol**: the Android renderer list is reordered to `gles3compat, gles1, gl4es` (see §9 / `RENDERING_BACKEND.md`) |
@@ -355,7 +355,7 @@ private files of glue over two public projects**, not a rewrite, and there is a 
 | engine_mini adapter | 2 | 0 | open |
 | gameui main body (Browser is public) | 0 | 5 | open |
 | steam proxy base | 0 | 0 | open |
-| **engine patch set** | **9** | **28** | open - 2 of 9 new files done (`cl_hitch.c`, `cl_presence.c` + `cl_main.c` hooks), stock patches done: `mod_bmodel.c` clipnode bound, `cl_game.c` SteamID helpers + player-info IDs + voice tweak wrappers, `cl_parse.c` status hook, `cl_main.c` + `masterlist.c` query-RTT `ping` keys, `ivoicetweak.h`/`voice.h`/`voice.c` voice tweak ABI + microphone loopback + `voice_micboost`, `XashActivity.java` app shell, and config autosave (`host.c`/`cvar.c` `Host_ConfigChanged` + deferred save timer, `cmd.c` `nk_userconfig_tirar` / `Cmd_UserconfigComment_f`, `in_keys.c` `Key_RepairBinds` / `key_bind_repair_ver` + `Host_ConfigChanged` from `Key_SetBinding`, helper header `config_save.h`); rest open |
+| **engine patch set** | **9** | **30** | open - 2 of 9 new files done (`cl_hitch.c`, `cl_presence.c` + `cl_main.c` hooks), stock patches done: `mod_bmodel.c` clipnode bound, `cl_game.c` SteamID helpers + player-info IDs + voice tweak wrappers, `cl_parse.c` status hook, `cl_main.c` + `masterlist.c` query-RTT `ping` keys, `ivoicetweak.h`/`voice.h`/`voice.c` voice tweak ABI + microphone loopback + `voice_micboost`, `XashActivity.java` app shell, config autosave (`host.c`/`cvar.c` `Host_ConfigChanged` + deferred save timer, `cmd.c` `nk_userconfig_tirar` / `Cmd_UserconfigComment_f`, `in_keys.c` `Key_RepairBinds` / `key_bind_repair_ver` + `Host_ConfigChanged` from `Key_SetBinding`, helper header `config_save.h`), and in-memory HTTP helpers (`http/net_http_xash.c` + `net_ws.h`: `HTTP_SubmitToMemory`/`HTTP_PostToMemory`/`HTTP_RequestToMemory` with method, headers, body, Content-Type, validation and redirect rewriting); rest open |
 | filesystem asset index | 0 | 1 | open |
 | **renderers (gles3compat, gles1, gl4es)** | 0 | **3** | open |
 | engine loader (`port/engine`) | 0 | 0 | **done** |
@@ -368,7 +368,7 @@ private files of glue over two public projects**, not a rewrite, and there is a 
 | **Android app shell** (JNI: `presencePost`, `restartGame`; MOTD excluded, endpoint from engine's `presence_url`) | 0 | 1 (`XashActivity.java`) | **done** (`overlay/xash3d-fwgs/android/.../XashActivity.java`: background HTTP GET worker + cold-restart via alarm; no MOTD hooks, no hardcoded backend) |
 | **from-source APK pipeline** (`jniLibs`, assets, `gradlew`) | 1 | 0 | open |
 
-Totals: **100 new files** + **41 stock files patched** (28 engine incl. `ref_common.c`,
+Totals: **100 new files** + **43 stock files patched** (30 engine incl. `ref_common.c`,
 5 GameUI, 4 client, 1 filesystem, 3 renderers, 1 `XashActivity.java`). 4 of 18 packages are
 done, 14 are open; the first-launch subset is host backend 1 + engine_mini 2 + engine
 `vgui_draw` 1 (+ hooks) + filesystem 1 ≈ **5 files**.

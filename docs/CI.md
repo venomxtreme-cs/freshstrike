@@ -64,6 +64,9 @@ The workflow builds the pinned upstream trees, then overlays this repo on top be
    (`nk_userconfig_tirar` userconfig comment/backup command, English messages),
    `client/input/in_keys.c` (`Key_RepairBinds` default mouse/wheel bind repair and
    `key_bind_repair_ver` guard cvar), `client/input.h`,
+   `common/http/net_http_xash.c` + `common/net_ws.h` (`HTTP_SubmitToMemory` /
+   `HTTP_PostToMemory` / `HTTP_RequestToMemory` with method, headers, body and
+   Content-Type support, validation and redirect rewriting),
    and `XashActivity.java` (`presencePost` /
    `restartGame` app-shell hooks; no MOTD).
 3. **`overlay/cs16-client/`** — copied over the game tree if present: `cl_dll/nk` HUD suite,
