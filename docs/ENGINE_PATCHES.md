@@ -14,7 +14,7 @@ the NextClient change and why, so a later diff against a newer upstream pin stay
 |---|---|
 | `engine/client/dll_int/ref_common.c` | `R_CollectRendererNames()` orders the Android renderers `gles3compat, gles1, gl4es` (stock FWGS lists `gles3compat` last, so GLES3 devices silently fell back to GLES1). Both name arrays reordered consistently. NextClient's custom render resolution in `VID_SaveWindowSize` needs GLES3, which is why the order matters. |
 | `ref/gl/gl_opengl.c` | registers `viewmodel_fov` (`"90"`, `FCVAR_ARCHIVE`, "NextClient: viewmodel field of view") next to the `r_studio_*` cvars. All three shipped renderer libraries (`gles3compat`, `gles1`, `gl4es`) are builds of this same `ref/gl` source, so this single change is what the three binaries each carry. Consumed by the client library through the sandbox cvar table (`_vm_fov_scale`) and exposed in GameUI as `#GameUI_FovViewModelAngle`. |
-| `engine/platform/android/android.c` | JNI hooks for the app shell: `Android_NkPresencaPost()` and `Android_RestartGame()` (Java `nkPresencaPost(String)`, `nkRestartGame()`). Method IDs are optional — a missing Java method clears the JNI exception and leaves the hook a no-op, so the engine still runs with an activity that does not implement them. |
+| `engine/platform/android/android.c` | JNI hooks for the app shell: `Android_PresencePost()` and `Android_RestartGame()` (Java `presencePost(String)`, `restartGame()`). Method IDs are optional — a missing Java method clears the JNI exception and leaves the hook a no-op, so the engine still runs with an activity that does not implement them. |
 | `engine/platform/platform.h` | declarations for the two hooks above, inside `#if XASH_ANDROID`. |
 | `engine/client/input/in_osk.c` + `engine/client/input.h` | `OSK_IsActive()` — true while the built-in IME owns input, so touch controls can stop injecting keys underneath the on-screen keyboard. |
 
@@ -22,7 +22,7 @@ the NextClient change and why, so a later diff against a newer upstream pin stay
 
 | Item | Why |
 |---|---|
-| `nkShowMotd` / `nkCloseMotd` | excluded on request; the MOTD WebView flow is not part of this port. The shipped `libxash.so` has `Android_ShowMOTD`/`Android_CloseMOTD` and the matching Java methods, but they stay out of the overlay. |
+| `nkShowMotd` / `nkCloseMotd` | excluded on request; the MOTD WebView flow is not part of this port. The shipped `libxash.so` has `Android_ShowMOTD`/`Android_CloseMOTD` and the matching Java methods, but they stay out of the overlay. Code and hooks use English names throughout, see `NAMING.md`. |
 
 ## Still open
 
@@ -36,8 +36,8 @@ the NextClient change and why, so a later diff against a newer upstream pin stay
 | `engine/client/input/in_keys.c`, `in_osk.c`, `in_touch.c` | `Key_NkRepararBinds`, `OSK_IsActive`, `IN_TouchVGui2Frame`, `Touch_EditorInMenu` | bind repair + VGUI2 touch routing |
 | `engine/client/sound/*`, `soundlib/snd_mp3.c` | `S_NkThreadMix`, server-music helpers, `Voice_*`, `FS_ReadMpg`/`NK_*Mpg*` | server music + voice |
 | `engine/common/cmd.c`, `host.c`, `http/net_http_xash.c`, `masterlist.c`, `mod_bmodel.c` | userconfig strip, config-change hooks, `HTTP_*ToMemory`, query latency, clipnode fixups | |
-| `engine/client/parse/cl_nk_servidor.h` | sandbox cvar policy, delta strings, per-map sound swap | new file, see `LIB_MODIFICATIONS.md` §1.1 |
-| `engine/client/cl_nk_presenca.c`, `cl_nk_tranco.c`, `cl_nk_ttf.c`, `nk_auth/*` | presence publisher, frame-hitch profiler, TrueType text, auth ticket crypto | new files |
+| `engine/client/parse/cl_server_ext.h` | sandbox cvar policy, delta strings, per-map sound swap | new file, see `LIB_MODIFICATIONS.md` §1.1 |
+| `engine/client/cl_presence.c`, `cl_hitch.c`, `cl_ttf_text.c`, `auth/*` | presence publisher, frame-hitch profiler, TrueType text, auth ticket crypto | new files, English names per `NAMING.md` |
 | `platform/sdl2/vid_sdl2.c` | `VID_NudgeCompositorRepaint` + custom render resolution in `VID_SaveWindowSize` | GLES3 FBO path, see `RENDERING_BACKEND.md`. Check first whether stock `r_scene_scale` + `gl_fbo_nearest` (present in `ref/gl/gl_opengl.c`) already covers the custom-resolution behaviour before porting the override — that would make this a settings/CVAR task, not an engine patch. |
 | `platform/sdl2/joy_sdl2.c` | `Platform_Vibrate` | |
 | `server/sv_client.c`, `sv_cmds.c` | pause/unpause, `SV_Ack` | needs matching client code |

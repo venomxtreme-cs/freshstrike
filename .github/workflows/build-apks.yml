@@ -10,8 +10,9 @@ name: build apks
 # this repo adds (host, shims, later the engine/client/menu patches via overlay/)
 # is compiled in.
 #
-# First run is arm64-v8a only to keep the job short; drop `-Pandroid.injected.build.abi`
-# / the ABI list to get every ABI.
+# Space-separated ABI list (default arm64-v8a + armeabi-v7a so the APK installs on
+# 64-bit and 32-bit devices alike); the job builds our libraries once per ABI and
+# hands Gradle the comma-separated form.
 
 on:
   workflow_dispatch:
@@ -36,7 +37,7 @@ env:
   CS16_SHA: bb60674c120ae9bf8fa7854018bea8a77e71c17f
   NDK_VERSION: 29.0.14206865
   NDK_CS16: 28.2.13676358
-  ABI: ${{ inputs.abi || 'arm64-v8a' }}
+  ABI: ${{ inputs.abi || 'arm64-v8a armeabi-v7a' }}
   GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false
 
 jobs:
@@ -132,22 +133,24 @@ jobs:
           # output visible so a failure is diagnosable from the log.
           cd ..
           export PATH="$ANDROID_HOME/cmake/3.22.1/bin:$PATH"
-          python3 scripts/configure-ninja.py "$PWD" \
-            --variant=release --abi="${ABI}" \
-            --configuration-dir="$RUNNER_TEMP/xash-cfg" \
-            --ndk-version="${NDK_VERSION}" --min-sdk-version=21 \
-            --ndk-root="$ANDROID_HOME/ndk/${NDK_VERSION}" \
-            -p:Configuration=release -p:Platform="${ABI}" 2>&1 | tail -80
-          # configure-ninja.py returns 0 even when waf aborts, so prove it worked
-          # and surface waf's own error instead of Gradle's "no build.ninja".
-          if [ ! -f "$RUNNER_TEMP/xash-cfg/xash3d-fwgs/build.ninja" ]; then
-            echo "waf configure produced no build.ninja, config.log tail:"
-            tail -60 "$RUNNER_TEMP/xash-cfg/xash3d-fwgs/config.log" || true
-            exit 1
-          fi
+          for abi in ${ABI}; do
+            python3 scripts/configure-ninja.py "$PWD" \
+              --variant=release --abi="${abi}" \
+              --configuration-dir="$RUNNER_TEMP/xash-cfg-$abi" \
+              --ndk-version="${NDK_VERSION}" --min-sdk-version=21 \
+              --ndk-root="$ANDROID_HOME/ndk/${NDK_VERSION}" \
+              -p:Configuration=release -p:Platform="${abi}" 2>&1 | tail -80
+            # configure-ninja.py returns 0 even when waf aborts, so prove it worked
+            # and surface waf's own error instead of Gradle's "no build.ninja".
+            if [ ! -f "$RUNNER_TEMP/xash-cfg-$abi/xash3d-fwgs/build.ninja" ]; then
+              echo "waf configure produced no build.ninja for $abi, config.log tail:"
+              tail -60 "$RUNNER_TEMP/xash-cfg-$abi/xash3d-fwgs/config.log" || true
+              exit 1
+            fi
+          done
           cd android
           ./gradlew --no-daemon assembleContinuous \
-            -Pandroid.injected.build.abi=${ABI}
+            -Pandroid.injected.build.abi=$(echo ${ABI} | tr ' ' ',')
 
       - name: collect apk
         run: |
@@ -156,21 +159,42 @@ jobs:
           # AGP's output location has moved between versions, so search the whole
           # build tree instead of assuming '*outputs/apk*' (that matched nothing and
           # left the verifier with no APK).
-          apks=$(find "$RUNNER_TEMP/xash" -name '*.apk' -not -path '*/intermediates/*')
-          echo "$apks"
-          [ -n "$apks" ] || { echo "no APK produced; build tree:"; find "$RUNNER_TEMP/xash/android/app/build" -maxdepth 4 -type d | head -40; exit 1; }
+          apks=$(find "$RUNNER_TEMP/xash" -path '*/outputs/apk/*' -name '*.apk')
+          if [ -z "$apks" ]; then
+            # newer AGP keeps the packaged APK under intermediates/apk
+            apks=$(find "$RUNNER_TEMP/xash" -path '*/intermediates/apk/*' -name '*.apk')
+          fi
+          echo "APKs:"; echo "$apks"
+          [ -n "$apks" ] || { echo "no APK produced; all apks in tree:"; find "$RUNNER_TEMP/xash" -name '*.apk' | head -20; find "$RUNNER_TEMP/xash/android/app/build" -maxdepth 3 -type d | head -30; exit 1; }
           for apk in $apks; do cp -v "$apk" "$RUNNER_TEMP/artifacts/"; done
+          # An unsigned or v1-less APK is another "can't install" cause, so prove the
+          # signature instead of assuming the buildType signed it.
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          ks="$RUNNER_TEMP/ci.keystore"
+          keytool -genkeypair -keystore "$ks" -storepass android -keypass android \
+            -alias ci -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=freshstrike CI" >/dev/null 2>&1
+          for apk in "$RUNNER_TEMP"/artifacts/*.apk; do
+            if ! "$bt/apksigner" verify "$apk" >/dev/null 2>&1; then
+              echo "unsigned: $(basename "$apk") - signing with the CI key"
+              "$bt/zipalign" -f -p 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+              "$bt/apksigner" sign --ks "$ks" --ks-pass pass:android --key-pass pass:android \
+                --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+                --out "$apk" "$RUNNER_TEMP/aligned.apk"
+            fi
+            "$bt/apksigner" verify --print-certs "$apk" | head -3
+          done
           ls -l "$RUNNER_TEMP/artifacts"
 
       - name: verify the ported modules are inside the APK
         run: |
           set -euo pipefail
           apk=$(ls "$RUNNER_TEMP"/artifacts/*.apk | head -1)
-          python3 tools/ci/apk_manifest.py "$apk" \
-            --require "lib/${ABI}/libvgui2_support.so" \
-            --require "lib/${ABI}/libtier0.so" \
-            --require "lib/${ABI}/libvstdlib.so" \
-            --require "lib/${ABI}/libxash.so"
+          reqs=""
+          for abi in ${ABI}; do
+            reqs="$reqs --require lib/${abi}/libvgui2_support.so --require lib/${abi}/libtier0.so --require lib/${abi}/libvstdlib.so --require lib/${abi}/libxash.so"
+          done
+          python3 tools/ci/apk_manifest.py "$apk" $reqs
 
       - uses: actions/upload-artifact@v4
         with:
@@ -227,6 +251,13 @@ jobs:
           else
             echo "no overlay/cs16-client yet - building pinned upstream"
           fi
+          # The official APK uses su.xash.cs16client and the developer's signature.
+          # Ours is signed with a throwaway CI key, so reusing that id makes Android
+          # refuse the install (INSTALL_FAILED_UPDATE_INCOMPATIBLE). Our own id lets
+          # both apps live side by side.
+          sed -i 's/applicationId = "su.xash.cs16client"/applicationId = "su.xash.cs16client.freshstrike"/' \
+            "$RUNNER_TEMP/cs16/android/app/build.gradle"
+          grep -n 'applicationId' "$RUNNER_TEMP/cs16/android/app/build.gradle"
 
       - name: fetch engine headers at pin (host ABI)
         run: |
@@ -253,7 +284,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleGitRelease \
-            -Pandroid.injected.build.abi=${ABI}
+            -Pandroid.injected.build.abi=$(echo ${ABI} | tr ' ' ',')
 
       - name: sign apk with the ci debug key
         run: |
@@ -271,7 +302,11 @@ jobs:
           for apk in $apks; do
             case "$apk" in *unsigned*) out="$RUNNER_TEMP/artifacts/$(basename "$apk" -unsigned.apk).apk";; *) out="$RUNNER_TEMP/artifacts/$(basename "$apk")";; esac
             "$bt/zipalign" -f -p 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+            # v1 + v2 explicitly: v1 is what pre-Android-7 devices check, v2 what
+            # everything since checks; a default that guessed wrong is a classic
+            # "package appears to be corrupt" on install.
             "$bt/apksigner" sign --ks "$ks" --ks-pass pass:android --key-pass pass:android \
+              --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
               --out "$out" "$RUNNER_TEMP/aligned.apk"
             "$bt/apksigner" verify --print-certs "$out" | head -3
           done
@@ -281,10 +316,11 @@ jobs:
         run: |
           set -euo pipefail
           apk=$(ls "$RUNNER_TEMP"/artifacts/*.apk | head -1)
-          python3 tools/ci/apk_manifest.py "$apk" \
-            --require "lib/${ABI}/libvgui2_support.so" \
-            --require "lib/${ABI}/libtier0.so" \
-            --require "lib/${ABI}/libvstdlib.so"
+          reqs=""
+          for abi in ${ABI}; do
+            reqs="$reqs --require lib/${abi}/libvgui2_support.so --require lib/${abi}/libtier0.so --require lib/${abi}/libvstdlib.so"
+          done
+          python3 tools/ci/apk_manifest.py "$apk" $reqs
 
       - uses: actions/upload-artifact@v4
         with:

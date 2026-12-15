@@ -36,8 +36,8 @@ struct jnimethods_s
 	jmethodID saveAndroidID;
 	jmethodID getWindowInsets;
 	// NextClient app-shell hooks, see platform.h
-	jmethodID nkPresencaPost;
-	jmethodID nkRestartGame;
+	jmethodID presencePost;
+	jmethodID restartGame;
 } jni;
 
 void Android_Init( void )
@@ -55,8 +55,8 @@ void Android_Init( void )
 
 	// NextClient hooks. These are optional: an activity without them simply leaves
 	// the method IDs NULL and the wrappers below stay silent.
-	jni.nkPresencaPost = (*jni.env)->GetMethodID( jni.env, jni.actcls, "nkPresencaPost", "(Ljava/lang/String;)V" );
-	jni.nkRestartGame = (*jni.env)->GetMethodID( jni.env, jni.actcls, "nkRestartGame", "()V" );
+	jni.presencePost = (*jni.env)->GetMethodID( jni.env, jni.actcls, "presencePost", "(Ljava/lang/String;)V" );
+	jni.restartGame = (*jni.env)->GetMethodID( jni.env, jni.actcls, "restartGame", "()V" );
 	// A missing method makes JNI throw NoSuchMethodError; clear it so the engine
 	// keeps running without the hook instead of dying on the next exception check.
 	if( (*jni.env)->ExceptionCheck( jni.env ))
@@ -160,19 +160,19 @@ void Android_GetWindowInsets( float insets[4] )
 
 /*
 =======================
-Android_NkPresencaPost
+Android_PresencePost
 NextClient: ship the "in game / map" presence payload to the app shell.
 =======================
 */
-void Android_NkPresencaPost( const char *payload )
+void Android_PresencePost( const char *payload )
 {
 	jstring jpayload;
 
-	if( !jni.env || !jni.nkPresencaPost || COM_StringEmpty( payload ))
+	if( !jni.env || !jni.presencePost || COM_StringEmpty( payload ))
 		return;
 
 	jpayload = (*jni.env)->NewStringUTF( jni.env, payload );
-	(*jni.env)->CallVoidMethod( jni.env, jni.activity, jni.nkPresencaPost, jpayload );
+	(*jni.env)->CallVoidMethod( jni.env, jni.activity, jni.presencePost, jpayload );
 	(*jni.env)->DeleteLocalRef( jni.env, jpayload );
 }
 
@@ -184,8 +184,8 @@ NextClient: restart the engine from inside the activity (no process kill).
 */
 void Android_RestartGame( void )
 {
-	if( !jni.env || !jni.nkRestartGame )
+	if( !jni.env || !jni.restartGame )
 		return;
 
-	(*jni.env)->CallVoidMethod( jni.env, jni.activity, jni.nkRestartGame );
+	(*jni.env)->CallVoidMethod( jni.env, jni.activity, jni.restartGame );
 }

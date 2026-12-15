@@ -107,10 +107,10 @@ void *Android_GetNativeObject( const char *name );
 void Android_GetWindowInsets( float insets[4] );
 void Android_Shutdown( void );
 
-// NextClient: app-shell hooks. The Java methods are nkPresencaPost(String) and
-// nkRestartGame(), implemented by the engine activity; each is a no-op when the
+// NextClient: app-shell hooks. The Java methods are presencePost(String) and
+// restartGame(), implemented by the engine activity; each is a no-op when the
 // app does not provide it.
-void Android_NkPresencaPost( const char *payload );
+void Android_PresencePost( const char *payload );
 void Android_RestartGame( void );
 #endif
 

@@ -16,6 +16,7 @@ docs/
   TEST_APK.md            test-on-device plan + repack/sign/install harness (tools/apk_test)
   CI.md                  the GitHub Actions workflow that builds both APKs from source
   ENGINE_PATCHES.md      overlay/xash3d-fwgs: engine changes done and still open
+  NAMING.md              English naming policy + original-to-English module map
   HUD_AND_RADAR.md       the cl_dll/nk HUD suite + the NextClient menu pages + NkVoice
   NEXTCLIENT_PATCHES.md  the changes NextClient needs for Xash/Android
   OTHER_MODULES.md       libmenu vs legacy VGUI1 vs the rest of the NextClient modules
