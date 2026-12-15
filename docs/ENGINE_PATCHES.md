@@ -1,0 +1,49 @@
+# Engine patch set (`overlay/xash3d-fwgs/`)
+
+The engine APK is the pinned `FWGS/xash3d-fwgs` tree plus the files in
+`overlay/xash3d-fwgs/`, copied over the checkout by the CI workflow (`cp -a
+overlay/xash3d-fwgs/. "$RUNNER_TEMP/xash/"`) before Gradle configures waf.
+
+Overlay files are **whole files**, not patches: that keeps the CI step to a single `cp` and
+makes it obvious which stock files the port touches. Each one carries a comment block naming
+the NextClient change and why, so a later diff against a newer upstream pin stays readable.
+
+## Done
+
+| File | Change |
+|---|---|
+| `engine/client/dll_int/ref_common.c` | `R_CollectRendererNames()` orders the Android renderers `gles3compat, gles1, gl4es` (stock FWGS lists `gles3compat` last, so GLES3 devices silently fell back to GLES1). Both name arrays reordered consistently. NextClient's custom render resolution in `VID_SaveWindowSize` needs GLES3, which is why the order matters. |
+| `ref/gl/gl_opengl.c` | registers `viewmodel_fov` (`"90"`, `FCVAR_ARCHIVE`, "NextClient: viewmodel field of view") next to the `r_studio_*` cvars. All three shipped renderer libraries (`gles3compat`, `gles1`, `gl4es`) are builds of this same `ref/gl` source, so this single change is what the three binaries each carry. Consumed by the client library through the sandbox cvar table (`_vm_fov_scale`) and exposed in GameUI as `#GameUI_FovViewModelAngle`. |
+| `engine/platform/android/android.c` | JNI hooks for the app shell: `Android_NkPresencaPost()` and `Android_RestartGame()` (Java `nkPresencaPost(String)`, `nkRestartGame()`). Method IDs are optional — a missing Java method clears the JNI exception and leaves the hook a no-op, so the engine still runs with an activity that does not implement them. |
+| `engine/platform/platform.h` | declarations for the two hooks above, inside `#if XASH_ANDROID`. |
+
+## Deliberately not ported
+
+| Item | Why |
+|---|---|
+| `nkShowMotd` / `nkCloseMotd` | excluded on request; the MOTD WebView flow is not part of this port. The shipped `libxash.so` has `Android_ShowMOTD`/`Android_CloseMOTD` and the matching Java methods, but they stay out of the overlay. |
+
+## Still open
+
+| File | Change | Notes |
+|---|---|---|
+| `engine/client/vgui/vgui_draw.c` | 41 extended VGUI2 ABI functions (`VGUI_*Vgui2` ×20, `VGui_*2` ×17, `VGUI_*_f` ×4) | the `gEngfuncs` table our host receives has to grow accordingly; needs `port/vgui2_support` to be compiled against it |
+| `engine/client/cl_main.c` | `CL_Avatar_Tick`, `CL_QueryPlayers_f`, `CL_UI_PlayersCallback`, pause/unpause, disconnect-reason helpers | scoreboard avatars + pause |
+| `engine/client/dll_int/cl_game.c` | `CL_ParseStatusOutput`, `CL_ParseSteamIDFromString`, `CL_ClearPlayerSteamIDs`, `Voice_GetSpeakingVolume` | SteamIDs feed the avatar/HUD code |
+| `engine/client/dll_int/cl_gameui.c` | `UI_AddServerPlayersToList` | server-browser player list |
+| `engine/client/input/in_joy.c` | 9 `Joy_Nk*` functions (cursor, touch hide, OSK, pad events) | touch controls in menus |
+| `engine/client/input/in_keys.c`, `in_osk.c`, `in_touch.c` | `Key_NkRepararBinds`, `OSK_IsActive`, `IN_TouchVGui2Frame`, `Touch_EditorInMenu` | bind repair + VGUI2 touch routing |
+| `engine/client/sound/*`, `soundlib/snd_mp3.c` | `S_NkThreadMix`, server-music helpers, `Voice_*`, `FS_ReadMpg`/`NK_*Mpg*` | server music + voice |
+| `engine/common/cmd.c`, `host.c`, `http/net_http_xash.c`, `masterlist.c`, `mod_bmodel.c` | userconfig strip, config-change hooks, `HTTP_*ToMemory`, query latency, clipnode fixups | |
+| `engine/client/parse/cl_nk_servidor.h` | sandbox cvar policy, delta strings, per-map sound swap | new file, see `LIB_MODIFICATIONS.md` §1.1 |
+| `engine/client/cl_nk_presenca.c`, `cl_nk_tranco.c`, `cl_nk_ttf.c`, `nk_auth/*` | presence publisher, frame-hitch profiler, TrueType text, auth ticket crypto | new files |
+| `platform/sdl2/vid_sdl2.c` | `VID_NudgeCompositorRepaint` + custom render resolution in `VID_SaveWindowSize` | GLES3 FBO path, see `RENDERING_BACKEND.md` |
+| `platform/sdl2/joy_sdl2.c` | `Platform_Vibrate` | |
+| `server/sv_client.c`, `sv_cmds.c` | pause/unpause, `SV_Ack` | needs matching client code |
+| `filesystem/android.c` | asset index | see `LIB_MODIFICATIONS.md` §2 |
+
+## Verifying
+
+`git -C upstream/xash3d-fwgs diff --no-index` against each overlay file shows the delta.
+The CI job fails before packaging if the overlay stops applying cleanly (the `cp` is
+unconditional, so a move upstream shows up as a compile error, not as a silent revert).
