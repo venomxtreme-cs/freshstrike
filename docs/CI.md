@@ -32,7 +32,8 @@ The workflow builds the pinned upstream trees, then overlays this repo on top be
 2. **`overlay/xash3d-fwgs/`** — copied over the engine tree if present. This is where the
    engine patch set lands: `vgui_draw.c` (VGUI ABI + `InitAPI` probe), `ref_common.c`
    (renderer order), `vid_sdl2.c` (custom render resolution), `filesystem/android.c`
-   (asset index), `android.c` (JNI hooks), `in_joy.c`/`voice.c`/`soundlib`.
+   (asset index), `android.c` (JNI hooks), `in_joy.c`/`voice.c`/`soundlib`, and
+   `cl_hitch.c` (frame-hitch profiler, hooked from `cl_main.c`).
 3. **`overlay/cs16-client/`** — copied over the game tree if present: `cl_dll/nk` HUD suite,
    `mainui_cpp` `Nk*` pages, client hooks.
 
@@ -101,11 +102,16 @@ gh run watch
 gh run download <run-id>
 ```
 
-Manual dispatch takes `abi` (default `arm64-v8a`); push triggers run on changes to
-`port/`, `overlay/`, `tools/ci/` or the workflow itself.
+Manual dispatch takes `abi`, a space-separated list defaulting to
+`arm64-v8a armeabi-v7a` so one APK installs on both 64-bit and 32-bit phones; push
+triggers run on changes to `port/`, `overlay/`, `tools/ci/` or the workflow itself.
 
-To build every ABI, pass `-f abi="arm64-v8a armeabi-v7a x86"` (the xash APK also builds
-`x86_64` only if the DSL is changed; upstream's `ninja.abiFilters` is `armeabi-v7a, arm64-v8a, x86`).
+The list is written into each Gradle project by `tools/ci/patch_android_abis.py`
+(engine `ninja.abiFilters`, game `defaultConfig.ndk.abiFilters`). Do not use
+`-Pandroid.injected.build.abi` for this: AGP accepts a single ABI there and silently
+keeps the first, which is how run `49434405576` produced arm64-only APKs. Adding
+another ABI also requires the `port/` libraries for it, since the verifier requires
+`libtier0.so`, `libvstdlib.so` and `libvgui2_support.so` in every packaged ABI.
 
 ## Not in the pipeline yet
 

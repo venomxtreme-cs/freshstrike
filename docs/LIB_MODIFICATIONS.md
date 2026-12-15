@@ -355,7 +355,7 @@ private files of glue over two public projects**, not a rewrite, and there is a 
 | engine_mini adapter | 2 | 0 | open |
 | gameui main body (Browser is public) | 0 | 5 | open |
 | steam proxy base | 0 | 0 | open |
-| **engine patch set** | **9** | **28** | open |
+| **engine patch set** | **9** | **28** | open — 1 of 9 new files done (`cl_hitch.c` + `cl_main.c` hooks), rest open |
 | filesystem asset index | 0 | 1 | open |
 | **renderers (gles3compat, gles1, gl4es)** | 0 | **3** | open |
 | engine loader (`port/engine`) | 0 | 0 | **done** |

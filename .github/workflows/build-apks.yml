@@ -11,16 +11,17 @@ name: build apks
 # is compiled in.
 #
 # Space-separated ABI list (default arm64-v8a + armeabi-v7a so the APK installs on
-# 64-bit and 32-bit devices alike); the job builds our libraries once per ABI and
-# hands Gradle the comma-separated form.
+# 64-bit and 32-bit devices alike). The job builds our libraries once per ABI, and
+# tools/ci/patch_android_abis.py writes the list into each Gradle project's native
+# build config - AGP's injected single-ABI property silently keeps only the first.
 
 on:
   workflow_dispatch:
     inputs:
       abi:
-        description: 'ABI to build'
+        description: 'space-separated ABIs to build'
         required: false
-        default: arm64-v8a
+        default: 'arm64-v8a armeabi-v7a'
   push:
     branches: [ main ]
     paths:
@@ -111,6 +112,11 @@ jobs:
           else
             echo "no overlay/xash3d-fwgs yet - building pinned upstream + port/"
           fi
+          # AGP's -Pandroid.injected.build.abi accepts one ABI (a comma list is
+          # silently truncated to the first), so the list goes where the native
+          # build actually reads it. See tools/ci/patch_android_abis.py.
+          python3 tools/ci/patch_android_abis.py engine \
+            "$RUNNER_TEMP/xash/android/app/build.gradle.kts" ${ABI}
 
       - name: build our nextclient libraries
         run: |
@@ -149,8 +155,7 @@ jobs:
             fi
           done
           cd android
-          ./gradlew --no-daemon assembleContinuous \
-            -Pandroid.injected.build.abi=$(echo ${ABI} | tr ' ' ',')
+          ./gradlew --no-daemon assembleContinuous
 
       - name: collect apk
         run: |
@@ -258,6 +263,11 @@ jobs:
           sed -i 's/applicationId = "su.xash.cs16client"/applicationId = "su.xash.cs16client.freshstrike"/' \
             "$RUNNER_TEMP/cs16/android/app/build.gradle"
           grep -n 'applicationId' "$RUNNER_TEMP/cs16/android/app/build.gradle"
+          # Same ABI wiring as the engine job: write the list into defaultConfig
+          # instead of using the single-ABI injected property.
+          python3 tools/ci/patch_android_abis.py game \
+            "$RUNNER_TEMP/cs16/android/app/build.gradle" ${ABI}
+          grep -n -A2 'ndk {' "$RUNNER_TEMP/cs16/android/app/build.gradle"
 
       - name: fetch engine headers at pin (host ABI)
         run: |
@@ -283,8 +293,7 @@ jobs:
         working-directory: ${{ runner.temp }}/cs16/android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleGitRelease \
-            -Pandroid.injected.build.abi=$(echo ${ABI} | tr ' ' ',')
+          ./gradlew --no-daemon assembleGitRelease
 
       - name: sign apk with the ci debug key
         run: |
