@@ -6,12 +6,12 @@ commit and the never-published parts, see below).
 
 | Submodule | URL | Pin | Date | Why this one |
 |---|---|---|---|---|
-| `upstream/NextClient` | `https://github.com/venomxtreme-cs/NextClient-src` (private mirror of `CS-NextClient/NextClient`) | `1b0c7bd4593ea7e59479b584c47c8cf6939ed3f4` | 2026-12-12 | `main` tip at extraction time; GameUI 2.4.0, `GameUINext004` / `ServerBrowserEx001` |
-| `upstream/NclNitroApi` | `https://github.com/venomxtreme-cs/NclNitroApi-src` (private mirror) | `ea8b002773d7d7e5c8362c6ba791b1aec460f78e` | 2026-10-03 | the Nitro account/backend repo the dev's tree used; its `dep/` pins the SDK below |
-| `upstream/ncl-hl1-source-sdk` | `https://github.com/venomxtreme-cs/ncl-hl1-source-sdk-src` (private mirror) | `c9f95e6f91f67d79002a79df13244a7538ab799f` | — | **the SDK commit the reference APK was built from** (gitlink recorded in NclNitroApi). vgui2 / tier1 / tier2 / public sources |
-| `upstream/cs16-client` | `https://github.com/venomxtreme-cs/cs16-client-src` (private mirror) | `bb60674c120ae9bf8fa7854018bea8a77e71c17f` | 2026-08-24 | exact commit in the reference APK name `CS16Client_1.35-bb60674.apk` |
-| `upstream/vgui2-dev` | `https://github.com/venomxtreme-cs/vgui2-dev-src` (private mirror) | `bb7fdba43994bf27934d75d5031d917a448e1010` | 2022-11-08 | the `vgui2_support_vgui2-dev` package the host vendored: same header set, and `src/Panel.cpp` + `src/VGui2Interfaces.cpp` + `src/KeyValues.cpp` are exactly the DWARF-listed files |
-| `upstream/xash3d-fwgs` | `https://github.com/venomxtreme-cs/xash3d-fwgs-src` (private mirror) | `f31b8c3b0cb6290c666222348d8ff2b1ba2f6e26` | 2026-12-09 | closest reproducible commit to the reference engine (see caveat) |
+| `upstream/NextClient` | `https://github.com/CS-NextClient/NextClient` (**public**) | `1b0c7bd4593ea7e59479b584c47c8cf6939ed3f4` | 2026-12-12 | `main` tip at extraction time; GameUI 2.4.0, `GameUINext004` / `ServerBrowserEx001` |
+| `upstream/NclNitroApi` | `https://github.com/CS-NextClient/NclNitroApi` (**public**) | `ea8b002773d7d7e5c8362c6ba791b1aec460f78e` | 2026-10-03 | the Nitro account/backend repo the dev's tree used; its `dep/` pins the SDK below |
+| `upstream/ncl-hl1-source-sdk` | `https://github.com/CS-NextClient/ncl-hl1-source-sdk` (**public**) | `c9f95e6f91f67d79002a79df13244a7538ab799f` | — | **the SDK commit the reference APK was built from** (gitlink recorded in NclNitroApi). vgui2 / tier1 / tier2 / public sources |
+| `upstream/cs16-client` | `https://github.com/Velaron/cs16-client` (**public**) | `bb60674c120ae9bf8fa7854018bea8a77e71c17f` | 2026-08-24 | exact commit in the reference APK name `CS16Client_1.35-bb60674.apk` |
+| `upstream/vgui2-dev` | `https://github.com/kungfulon/vgui2-dev` (**public**) | `bb7fdba43994bf27934d75d5031d917a448e1010` | 2022-11-08 | the `vgui2_support_vgui2-dev` package the host vendored: same header set, and `src/Panel.cpp` + `src/VGui2Interfaces.cpp` + `src/KeyValues.cpp` are exactly the DWARF-listed files |
+| `upstream/xash3d-fwgs` | `https://github.com/FWGS/xash3d-fwgs` (**public**) | `f31b8c3b0cb6290c666222348d8ff2b1ba2f6e26` | 2026-12-09 | closest reproducible commit to the reference engine (see caveat) |
 | `upstream/freevgui` | `https://github.com/FWGS/freevgui` (**public**, no mirror needed) | `410c35cd7ed4271ebc0b49ddb5351a248447c319` | 2026-12 | the clearest public implementation of the host contract: `platform/xash3d-fwgs/app.cpp` defines both the legacy `VGUI_SUPPORT_INIT InitAPI( vguiapi_t * )` and the versioned `GetVGUISupportAPI`, and `XashFillInterface` lists the 8 entry points (`Startup`, `Shutdown`, `GetPanel`, `Paint`, `Mouse`, `Key`, `MouseMove`, `TextInput`) our `libvgui2_support.so` must supply. The tree is VGUI**1**, so only that platform directory is reusable. `xash3d-fwgs` pins this exact commit as `3rdparty/freevgui` (built only for x86 desktop, hence the submodule rather than the subproject) |
 | `upstream/vgui2-support` | `https://github.com/kungfulon/fwgs-vgui2-support` (**public**, no mirror needed) | `91868378f21ebb39aefd255db5ae6e21b74a4a3b` | 2019 | the closest public relative of the private host: `vgui2_support/src/vgui_int.cpp` is the same `extern "C" EXPORT_FUNCTION InitAPI( vguiapi_t * )` contract, and the tree also carries `CBaseUI`, `BaseUISurface`, `CGameUIFuncs`, `KeyValues` — the starting point for reconstructing the 5 private `.cpp` files |
 
@@ -33,44 +33,34 @@ cross-checking the DWARF paths against the public repos at the pins above:
 These are exactly the pieces that must be written from the binaries; everything else can be
 compiled from the pins above.
 
-## Why private mirrors instead of forks
+## Why every pin is a public URL
 
-GitHub refuses `PATCH visibility=private` on a *fork* (422), but a plain repository is fine.
-So each upstream was imported with a real mirror push into a **new private repo** under the
-account (all branches, tags and history preserved, `refs/pull/*` excluded because GitHub
-rejects pushing to hidden refs):
+All eight submodules point at **public** upstream repositories, because this repo itself is
+public and CI builds on free standard runners:
+
+- it makes `git submodule update --init --recursive` work for anyone who clones it, with no
+  credentials;
+- it keeps the repo free of redistributed upstream code: the tree stores only *gitlinks*
+  (commit SHAs), so nothing of `CS-NextClient`, `Velaron` or `FWGS` is republished here;
+- CI never relies on submodules anyway — it clones each upstream at the pin into a scratch
+  directory, so a private mirror would only have needed a PAT secret to no purpose.
+
+An earlier iteration used private mirrors (`venomxtreme-cs/<name>-src`, made because GitHub
+refuses `PATCH visibility=private` on a *fork*) so the analysis could be held privately. Those
+repos still exist untouched; nothing here references them any more. Their push recipe, for the
+record:
 
 ```bash
 git clone --mirror https://github.com/CS-NextClient/NextClient.git NextClient.git
 git -C NextClient.git push --mirror https://github.com/venomxtreme-cs/NextClient-src.git
 ```
 
-Result — the private copies this repo now points at:
+The pins are unchanged either way: a mirror keeps every commit, so the exact SHAs resolve both
+privately and publicly.
 
-```
-venomxtreme-cs/NextClient-src           <- CS-NextClient/NextClient
-venomxtreme-cs/NclNitroApi-src          <- CS-NextClient/NclNitroApi
-venomxtreme-cs/ncl-hl1-source-sdk-src   <- CS-NextClient/ncl-hl1-source-sdk
-venomxtreme-cs/cs16-client-src          <- Velaron/cs16-client
-venomxtreme-cs/xash3d-fwgs-src          <- FWGS/xash3d-fwgs
-venomxtreme-cs/vgui2-dev-src            <- kungfulon/vgui2-dev
-```
-
-The pins are unchanged: a mirror keeps every commit, so the exact SHAs still resolve. The
-public fork `venomxtreme-cs/NextClient` still exists but is no longer used by `.gitmodules`.
-
-Two of the eight pins are used straight from their public repos, because they are only
-*dependencies of the reconstruction* (public reference code, not the dev's private sources)
-and mirroring them would add nothing:
-
-```
-upstream/freevgui        -> FWGS/freevgui                     (public)
-upstream/vgui2-support   -> kungfulon/fwgs-vgui2-support      (public)
-```
-
-Caveat: these are verbatim copies, so the upstream licences apply (Xash3D FWGS GPLv3,
-cs16-client/`vgui2-dev` GPL, NextClient is the dev's own terms). Keeping them private and
-unmodified is the safe way to hold them.
+Caveat: these are the upstreams' own licences (Xash3D FWGS GPLv3, cs16-client/`vgui2-dev` GPL,
+NextClient is the dev's own terms). This repo holds no copy of them — only pins — which is why
+publishing it does not redistribute anyone's code.
 
 NextClient's own submodules (`dep/ncl-hl1-source-sdk`, `vcpkg`) are pinned by that commit;
 `git submodule update --init --recursive` gets them. To make the VGUI2 work land in your

@@ -12,6 +12,15 @@ but **from source only**:
 
 No reference APK is downloaded, unpacked or repacked anywhere in the pipeline.
 
+## Why this repo is public
+
+Private-repo Actions minutes are billed, and this account's billing is blocked, so every job
+died at startup with *"The job was not started because recent account payments have failed or
+your spending limit needs to be increased"* — zero steps, jobs created and failed in a second.
+Public repos run on free standard runners, so the repo was made public
+(`venomxtreme-cs/freshstrike`). Nothing upstream is redistributed: the tree holds only
+submodule gitlinks and this repo's own code, and every pin resolves against a public upstream.
+
 ## What "with our mods" means
 
 The workflow builds the pinned upstream trees, then overlays this repo on top before compiling:

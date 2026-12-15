@@ -114,27 +114,25 @@ interface vtables. Why the module is not what its name suggests (`841 vgui::` sy
 
 ## Repo location and cloning
 
-Already created and pushed:
-
 ```
-https://github.com/venomxtreme-cs/freshstrike-private   (private)
+https://github.com/venomxtreme-cs/freshstrike   (public)
 ```
 
 ```bash
-git clone https://github.com/venomxtreme-cs/freshstrike-private
-cd freshstrike-private
-git submodule update --init --recursive      # brings in the three pinned upstreams
+git clone https://github.com/venomxtreme-cs/freshstrike
+cd freshstrike
+git submodule update --init --recursive      # brings in the eight pinned upstreams
 ```
 
 (The GitHub account that owns the token here is `venomxtreme-cs`; `itsmoha21` does not exist.
 If you move the repo, only the remote URL changes.)
 
-Every upstream that could disappear is mirrored into a **private** repo under that account and
-referenced from `.gitmodules` (`NextClient-src`, `NclNitroApi-src`, `ncl-hl1-source-sdk-src`,
-`cs16-client-src`, `xash3d-fwgs-src`, `vgui2-dev-src`), so a clone needs no access to those
-public projects and nothing can disappear from under the port. The two remaining pins are
-public reference trees used directly (`FWGS/freevgui`, `kungfulon/fwgs-vgui2-support`).
-See `docs/SOURCE_PINS.md`.
+The repo is public because GitHub Actions minutes for private repos are billed, and the
+account's billing is blocked ("recent account payments have failed"); public repos build on
+free standard runners. Nothing upstream is redistributed: the tree stores only submodule
+gitlinks (commit SHAs), and every pin resolves against a public upstream
+(`CS-NextClient/*`, `Velaron/cs16-client`, `FWGS/xash3d-fwgs`, `kungfulon/vgui2-dev`,
+`FWGS/freevgui`, `kungfulon/fwgs-vgui2-support`). See `docs/SOURCE_PINS.md`.
 
 ### How the upstreams were imported without cloning them first
 

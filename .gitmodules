@@ -1,22 +1,22 @@
 [submodule "upstream/NextClient"]
 	path = upstream/NextClient
-	url = https://github.com/venomxtreme-cs/NextClient-src.git
+	url = https://github.com/CS-NextClient/NextClient
 	branch = main
 [submodule "upstream/cs16-client"]
 	path = upstream/cs16-client
-	url = https://github.com/venomxtreme-cs/cs16-client-src.git
+	url = https://github.com/Velaron/cs16-client
 [submodule "upstream/xash3d-fwgs"]
 	path = upstream/xash3d-fwgs
-	url = https://github.com/venomxtreme-cs/xash3d-fwgs-src.git
+	url = https://github.com/FWGS/xash3d-fwgs
 [submodule "upstream/NclNitroApi"]
 	path = upstream/NclNitroApi
-	url = https://github.com/venomxtreme-cs/NclNitroApi-src.git
+	url = https://github.com/CS-NextClient/NclNitroApi
 [submodule "upstream/ncl-hl1-source-sdk"]
 	path = upstream/ncl-hl1-source-sdk
-	url = https://github.com/venomxtreme-cs/ncl-hl1-source-sdk-src.git
+	url = https://github.com/CS-NextClient/ncl-hl1-source-sdk
 [submodule "upstream/vgui2-dev"]
 	path = upstream/vgui2-dev
-	url = https://github.com/venomxtreme-cs/vgui2-dev-src.git
+	url = https://github.com/kungfulon/vgui2-dev
 [submodule "upstream/freevgui"]
 	path = upstream/freevgui
 	url = https://github.com/FWGS/freevgui
