@@ -3873,6 +3873,28 @@ static void CL_ListMessages_f( void )
 
 /*
 =================
+CL_SetPause_f
+=================
+*/
+static void CL_SetPause_f( void )
+{
+	if( cls.state >= ca_connected )
+		Cmd_ForwardToServer();
+}
+
+/*
+=================
+CL_Unpause_f
+=================
+*/
+static void CL_Unpause_f( void )
+{
+	if( cls.state >= ca_connected )
+		Cmd_ForwardToServer();
+}
+
+/*
+=================
 CL_InitLocal
 =================
 */
@@ -3986,6 +4008,8 @@ static void CL_InitLocal( void )
 
 	// register our commands
 	Cmd_AddCommand ("pause", NULL, "pause the game (if the server allows pausing)" );
+	Cmd_AddCommand ("setpause", CL_SetPause_f, "pause the game" );
+	Cmd_AddCommand ("unpause", CL_Unpause_f, "unpause the game" );
 	Cmd_AddRestrictedCommand( "localservers", CL_LocalServers_f, "collect info about local servers" );
 	Cmd_AddRestrictedCommand( "internetservers", CL_InternetServers_f, "collect info about internet servers" );
 	Cmd_AddRestrictedCommand( "ui_queryserver", CL_QueryServer_f, "query server info from console" );
