@@ -153,7 +153,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/artifacts"
-          find "$RUNNER_TEMP/xash/android" -path '*outputs/apk*' -name '*.apk' -exec cp -v {} "$RUNNER_TEMP/artifacts/" \;
+          # AGP's output location has moved between versions, so search the whole
+          # build tree instead of assuming '*outputs/apk*' (that matched nothing and
+          # left the verifier with no APK).
+          apks=$(find "$RUNNER_TEMP/xash" -name '*.apk' -not -path '*/intermediates/*')
+          echo "$apks"
+          [ -n "$apks" ] || { echo "no APK produced; build tree:"; find "$RUNNER_TEMP/xash/android/app/build" -maxdepth 4 -type d | head -40; exit 1; }
+          for apk in $apks; do cp -v "$apk" "$RUNNER_TEMP/artifacts/"; done
           ls -l "$RUNNER_TEMP/artifacts"
 
       - name: verify the ported modules are inside the APK
