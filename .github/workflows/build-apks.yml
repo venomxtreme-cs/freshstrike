@@ -111,6 +111,17 @@ jobs:
         working-directory: ${{ runner.temp }}/xash/android
         run: |
           chmod +x gradlew
+          # Gradle swallows the output of configure-ninja.py; run it once here with
+          # output visible so a failure is diagnosable from the log.
+          cd ..
+          export PATH="$ANDROID_HOME/cmake/3.22.1/bin:$PATH"
+          python3 scripts/configure-ninja.py "$PWD" \
+            --variant=release --abi="${ABI}" \
+            --configuration-dir="$RUNNER_TEMP/xash-cfg" \
+            --ndk-version="${NDK_VERSION}" --min-sdk-version=21 \
+            --ndk-root="$ANDROID_HOME/ndk/${NDK_VERSION}" \
+            -p:Configuration=release -p:Platform="${ABI}" 2>&1 | tail -80
+          cd android
           ./gradlew --no-daemon assembleContinuous \
             -Pandroid.injected.build.abi=${ABI}
 
@@ -223,7 +234,11 @@ jobs:
             -dname "CN=freshstrike CI"
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           mkdir -p "$RUNNER_TEMP/artifacts"
-          for apk in $(find "$RUNNER_TEMP/cs16/android" -path '*outputs/apk*' -name '*.apk'); do
+          apks=$(find "$RUNNER_TEMP/cs16" -name '*.apk' -not -path '*/.intermediates/*')
+          echo "APKs found:"
+          echo "$apks"
+          [ -n "$apks" ] || { echo "no APK produced; build tree:"; find "$RUNNER_TEMP/cs16/android/app/build" -maxdepth 4 -type d | head -40; exit 1; }
+          for apk in $apks; do
             case "$apk" in *unsigned*) out="$RUNNER_TEMP/artifacts/$(basename "$apk" -unsigned.apk).apk";; *) out="$RUNNER_TEMP/artifacts/$(basename "$apk")";; esac
             "$bt/zipalign" -f -p 4 "$apk" "$RUNNER_TEMP/aligned.apk"
             "$bt/apksigner" sign --ks "$ks" --ks-pass pass:android --key-pass pass:android \
