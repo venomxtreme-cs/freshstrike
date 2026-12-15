@@ -364,3 +364,73 @@ jobs:
           name: cs16-client-apk
           path: ${{ runner.temp }}/artifacts/*.apk
           if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # Publish both APKs to the private mirror repo `freshstrike-private` so the
+  # latest installable builds are always available there (and stay past the
+  # 90-day artifact retention of the public repo). Runs only when both build
+  # jobs succeeded. The push uses a read-write deploy key scoped to that one
+  # repo, stored as the FRESHSTRIKE_PRIVATE_DEPLOY_KEY secret here. The branch
+  # is recreated as a single orphan commit on every run so the repository does
+  # not accumulate binary history.
+  # ---------------------------------------------------------------------------
+  publish:
+    name: publish apks to freshstrike-private
+    needs: [ xash3d, cs16 ]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: download both apk artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: '*-apk'
+          path: ${{ runner.temp }}/apks
+          merge-multiple: true
+
+      - name: push apks to freshstrike-private
+        env:
+          DEPLOY_KEY: ${{ secrets.FRESHSTRIKE_PRIVATE_DEPLOY_KEY }}
+          PRIVATE_REPO: venomxtreme-cs/freshstrike-private
+        run: |
+          set -euo pipefail
+          [ -n "$DEPLOY_KEY" ] || { echo "missing FRESHSTRIKE_PRIVATE_DEPLOY_KEY secret"; exit 1; }
+          ls -l "$RUNNER_TEMP/apks"
+          ssh_dir="$RUNNER_TEMP/ssh-private"
+          mkdir -p "$ssh_dir"
+          chmod 700 "$ssh_dir"
+          printf '%s\n' "$DEPLOY_KEY" > "$ssh_dir/id_ed25519"
+          chmod 600 "$ssh_dir/id_ed25519"
+          ssh-keyscan -t ed25519,rsa github.com > "$ssh_dir/known_hosts" 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i $ssh_dir/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=$ssh_dir/known_hosts -o StrictHostKeyChecking=yes"
+
+          work="$RUNNER_TEMP/private-publish"
+          rm -rf "$work"
+          mkdir -p "$work"
+          cd "$work"
+          git init -q
+          git checkout -q --orphan main
+          git config user.name "freshstrike CI"
+          git config user.email "freshstrike-ci@users.noreply.github.com"
+
+          cp "$RUNNER_TEMP"/apks/*.apk .
+          {
+            echo "# FreshStrike APK builds"
+            echo
+            echo "Latest APKs built from source by the public CI in \`venomxtreme-cs/freshstrike\`."
+            echo
+            echo "- source commit: \`${GITHUB_SHA}\`"
+            echo "- workflow run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "- built (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "- ABIs: \`${ABI}\`"
+            echo
+            echo "| File | App | Package |"
+            echo "|---|---|---|"
+            echo "| \`app-continuous.apk\` | Xash3D FWGS engine | \`su.xash.engine.test\` |"
+            echo "| \`app-git-release.apk\` | CS 1.6 client | \`su.xash.cs16client.freshstrike\` |"
+          } > README.md
+          cp README.md BUILD_INFO.txt
+
+          git add -A
+          git commit -q -m "APK build $(echo "$GITHUB_SHA" | cut -c1-7) (run ${GITHUB_RUN_NUMBER})"
+          git push -q --force "ssh://git@github.com/${PRIVATE_REPO}.git" "HEAD:refs/heads/main"
+          echo "published to https://github.com/${PRIVATE_REPO}"

@@ -9,8 +9,26 @@ but **from source only**:
 |---|---|---|---|
 | `xash3d` | `FWGS/xash3d-fwgs` @ `f31b8c3b` | `assembleContinuous` | `xash3d-fwgs-apk` |
 | `cs16` | `Velaron/cs16-client` @ `bb60674` | `assembleGitRelease` + `apksigner` | `cs16-client-apk` |
+| `publish` | downloads both APK artifacts | — | pushes them to the private `venomxtreme-cs/freshstrike-private` repo |
 
 No reference APK is downloaded, unpacked or repacked anywhere in the pipeline.
+
+## Private APK mirror
+
+After both build jobs succeed, the `publish` job uploads the two APKs to
+[`venomxtreme-cs/freshstrike-private`](https://github.com/venomxtreme-cs/freshstrike-private)
+on its `main` branch:
+
+* `app-continuous.apk` — Xash3D FWGS engine (`su.xash.engine.test`)
+* `app-git-release.apk` — CS 1.6 client (`su.xash.cs16client.freshstrike`)
+* `BUILD_INFO.txt` / `README.md` — source commit, workflow run link, ABIs and build time
+
+Each publish is a fresh orphan commit force-pushed to `main`, so the repo always holds
+the latest pair without accumulating APK history. The push authenticates with a
+read-write deploy key scoped to `freshstrike-private` only, stored as the
+`FRESHSTRIKE_PRIVATE_DEPLOY_KEY` secret in the public repo. Keeping the build in the
+public repo avoids the private-repo Actions billing block; the private repo is only the
+download mirror. The 90-day public artifact uploads remain as a second copy.
 
 ## Why this repo is public
 
