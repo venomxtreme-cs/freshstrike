@@ -67,7 +67,11 @@ jobs:
       - name: sdk packages
         run: |
           set -euo pipefail
+          # `yes | sdkmanager --licenses` closes the pipe early, and under pipefail
+          # that aborts the step; the licences still get accepted.
+          set +o pipefail
           yes | sdkmanager --licenses > /dev/null
+          set -o pipefail
           sdkmanager --install \
             "platforms;android-35" "build-tools;35.0.0" \
             "cmake;3.22.1" "ndk;${NDK_VERSION}"
@@ -117,6 +121,16 @@ jobs:
           find "$RUNNER_TEMP/xash/android" -path '*outputs/apk*' -name '*.apk' -exec cp -v {} "$RUNNER_TEMP/artifacts/" \;
           ls -l "$RUNNER_TEMP/artifacts"
 
+      - name: verify the ported modules are inside the APK
+        run: |
+          set -euo pipefail
+          apk=$(ls "$RUNNER_TEMP"/artifacts/*.apk | head -1)
+          python3 tools/ci/apk_manifest.py "$apk" \
+            --require "lib/${ABI}/libvgui2_support.so" \
+            --require "lib/${ABI}/libtier0.so" \
+            --require "lib/${ABI}/libvstdlib.so" \
+            --require "lib/${ABI}/libxash.so"
+
       - uses: actions/upload-artifact@v4
         with:
           name: xash3d-fwgs-apk
@@ -147,7 +161,10 @@ jobs:
       - name: sdk packages
         run: |
           set -euo pipefail
+          # see the xash3d job: pipefail + `yes` must not abort the step
+          set +o pipefail
           yes | sdkmanager --licenses > /dev/null
+          set -o pipefail
           sdkmanager --install \
             "platforms;android-36" "build-tools;35.0.0" \
             "cmake;3.22.1" "ndk;${NDK_CS16}"
@@ -214,6 +231,15 @@ jobs:
             "$bt/apksigner" verify --print-certs "$out" | head -3
           done
           ls -l "$RUNNER_TEMP/artifacts"
+
+      - name: verify the ported modules are inside the APK
+        run: |
+          set -euo pipefail
+          apk=$(ls "$RUNNER_TEMP"/artifacts/*.apk | head -1)
+          python3 tools/ci/apk_manifest.py "$apk" \
+            --require "lib/${ABI}/libvgui2_support.so" \
+            --require "lib/${ABI}/libtier0.so" \
+            --require "lib/${ABI}/libvstdlib.so"
 
       - uses: actions/upload-artifact@v4
         with:

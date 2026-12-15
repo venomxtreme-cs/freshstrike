@@ -16,11 +16,31 @@ Usage:
     python surface_slots.py <libvgui2.so> [--ndk <bin dir>]
 """
 import argparse
+import os
 import re
 import subprocess
 
-NDK_BIN = (r'C:\Users\Rayan All\AppData\Local\Android\Sdk\ndk\29.0.13846066'
-           r'\toolchains\llvm\prebuilt\windows-x86_64\bin')
+def _default_ndk_bin():
+    """Locate llvm-* tools without baking in a machine-specific path."""
+    roots = [os.environ.get('ANDROID_NDK_ROOT'), os.environ.get('ANDROID_NDK_HOME')]
+    sdk = os.environ.get('ANDROID_HOME') or os.environ.get('ANDROID_SDK_ROOT')
+    if sdk:
+        ndk_dir = os.path.join(sdk, 'ndk')
+        if os.path.isdir(ndk_dir):
+            for name in sorted(os.listdir(ndk_dir), reverse=True):
+                roots.append(os.path.join(ndk_dir, name))
+    for root in filter(None, roots):
+        host = os.environ.get('HOSTTAG')
+        if host is None:
+            host = ('windows-x86_64' if os.name == 'nt'
+                    else 'linux-x86_64' if os.uname().sysname == 'Linux'
+                    else 'darwin-x86_64')
+        cand = os.path.join(root, 'toolchains', 'llvm', 'prebuilt', host, 'bin')
+        if os.path.isdir(cand):
+            return cand
+    return ''
+
+NDK_BIN = _default_ndk_bin()
 
 LINE = re.compile(r'^\s*([0-9a-f]+):\s+(\S+)\s*(.*)$')
 LDR_IMM = re.compile(r'x\d+, \[x\d+, #(0x[0-9a-f]+|\d+)\]')
