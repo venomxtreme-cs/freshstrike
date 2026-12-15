@@ -3,20 +3,25 @@ cl_hitch.c - frame hitch profiler
 
 NextClient feature, ported from the developer's private cl_nk_tranco.c and
 renamed to English per docs/NAMING.md. The cvar and the log file keep their
-original on-disk names because users' configs and existing installs already use
-them; everything else is renamed.
+original names and values because users' configs and existing installs already
+use them:
+
+	nk_tranco_log 0	off (default)
+	nk_tranco_log 1	append hitches and 30 s summaries to nk_trancos.log
+	nk_tranco_log 2	same as 1, and echo every line to the console
 
 A hitch is a client frame that took longer than HITCH_SLOW_FRAME_MS to reach the
 next frame. The interval is measured between successive Host_ClientFrame() calls,
 so it includes the frame timer wait and matches what the player actually feels.
-Every hitched frame is written to nk_trancos.log, plus a summary every
-HITCH_REPORT_SECONDS seconds with the average and worst frame time and the
-average time spent inside the engine frame itself.
+The line also reports the window average and how much of the frame the engine
+itself spent working, which separates "the engine is slow" from "the platform is
+waiting".
 
-Enable with:
-	nk_tranco_log 1
-
-The log is appended as nk_trancos.log in the engine's writable root.
+The developer's build also split each frame into named stages
+(cl_nk_tranco.c: NK_Tranco_Marca + nk_tranco_nomes). That stage table is not
+reconstructed here: it needs instrumentation at a dozen points inside
+Host_ClientFrame and the names are not recoverable from the shipped binary, so
+this port reports the frame interval and the engine work time instead.
 */
 #include "common.h"
 #include "client.h"
@@ -29,7 +34,7 @@ The log is appended as nk_trancos.log in the engine's writable root.
 #define HITCH_OPEN_RETRY	5.0	// seconds to wait before retrying a failed FS_Open
 
 CVAR_DEFINE_AUTO( nk_tranco_log, "0", FCVAR_ARCHIVE,
-	"NextClient: log frame hitches and 30 second summaries to nk_trancos.log" );
+	"frame hitch meter: 1 = write nk_trancos.log, 2 = also echo to the console, 0 = off" );
 
 static struct hitch_state_s
 {
@@ -41,8 +46,34 @@ static struct hitch_state_s
 	int	frames;		// frames measured in this window
 	int	hitches;	// frames slower than HITCH_SLOW_FRAME_MS
 	double	busy_ms;	// summed engine frame time in this window
+	double	last_busy_ms;	// engine frame time of the previous frame
 	double	worst_ms;	// slowest frame in this window
 } hitch;
+
+/*
+=================
+Hitch_Emit
+
+Write one profiler line to the log and, in mode 2, to the console.
+=================
+*/
+static void Hitch_Emit( const char *fmt, ... )
+{
+	va_list	argptr;
+	char	text[MAX_PRINT_MSG];
+
+	if( !hitch.file )
+		return;
+
+	va_start( argptr, fmt );
+	Q_vsnprintf( text, sizeof( text ), fmt, argptr );
+	va_end( argptr );
+
+	FS_Printf( hitch.file, "%s", text );
+
+	if( nk_tranco_log.value >= 2.0f )
+		Con_Printf( "%s", text );
+}
 
 /*
 =================
@@ -61,14 +92,15 @@ static qboolean Hitch_Open( void )
 		return false;
 	}
 
-	FS_Printf( hitch.file, "=== hitch profiler attached at t=%.2fs ===\n", host.realtime );
-
 	hitch.last_frame = 0.0;
+	hitch.last_busy_ms = 0.0;
 	hitch.window_start = Platform_DoubleTime();
 	hitch.frames = 0;
 	hitch.hitches = 0;
 	hitch.busy_ms = 0.0;
 	hitch.worst_ms = 0.0;
+
+	Hitch_Emit( "=== hitch profiler attached at t=%.2fs ===\n", host.realtime );
 
 	return true;
 }
@@ -83,10 +115,11 @@ static void Hitch_Close( void )
 	if( !hitch.file )
 		return;
 
-	FS_Printf( hitch.file, "=== hitch profiler detached at t=%.2fs ===\n", host.realtime );
+	Hitch_Emit( "=== hitch profiler detached at t=%.2fs ===\n", host.realtime );
 	FS_Close( hitch.file );
 	hitch.file = NULL;
 	hitch.last_frame = 0.0;
+	hitch.last_busy_ms = 0.0;
 }
 
 /*
@@ -108,12 +141,12 @@ static void Hitch_Report( void )
 	avg_ms = window * 1000.0 / hitch.frames;
 	busy_avg = hitch.busy_ms / hitch.frames;
 
-	FS_Printf( hitch.file,
-		"[t=%.2fs] summary %.0fs: %d frames, avg %.1f ms (%.0f fps), worst %.1f ms, "
-		"%d hitches (>%.0f ms), busy avg %.1f ms\n",
-		host.realtime, window, hitch.frames, avg_ms,
-		avg_ms > 0.0 ? 1000.0 / avg_ms : 0.0,
-		hitch.worst_ms, hitch.hitches, HITCH_SLOW_FRAME_MS, busy_avg );
+	Hitch_Emit( "[t=%.2fs] summary %.0fs: avg %.1f fps (%.1f ms), worst frame %.1f ms "
+		"(%.0f fps), hitches %d (>%.0f ms), engine avg %.1f ms\n",
+		host.realtime, window,
+		avg_ms > 0.0 ? 1000.0 / avg_ms : 0.0, avg_ms,
+		hitch.worst_ms, hitch.worst_ms > 0.0 ? 1000.0 / hitch.worst_ms : 0.0,
+		hitch.hitches, HITCH_SLOW_FRAME_MS, busy_avg );
 
 	hitch.window_start = now;
 	hitch.frames = 0;
@@ -153,7 +186,7 @@ previous frame, which is the number the player perceives as stutter.
 */
 void Hitch_Begin( void )
 {
-	double now, frame_ms;
+	double now, frame_ms, avg_ms;
 
 	if( nk_tranco_log.value <= 0.0f )
 	{
@@ -193,8 +226,14 @@ void Hitch_Begin( void )
 			if( frame_ms >= HITCH_SLOW_FRAME_MS )
 			{
 				hitch.hitches++;
-				FS_Printf( hitch.file, "[t=%.2fs] hitch %.1f ms (%.0f fps)\n",
-					host.realtime, frame_ms, frame_ms > 0.0 ? 1000.0 / frame_ms : 0.0 );
+				avg_ms = hitch.frames > 0 ? ( now - hitch.window_start ) * 1000.0 / hitch.frames : 0.0;
+
+				Hitch_Emit( "[t=%.2fs] hitch %.1f ms (%.0f fps; avg %.1f ms = %.0f fps) "
+					"| engine previous %.1f ms\n",
+					host.realtime, frame_ms,
+					frame_ms > 0.0 ? 1000.0 / frame_ms : 0.0,
+					avg_ms, avg_ms > 0.0 ? 1000.0 / avg_ms : 0.0,
+					hitch.last_busy_ms );
 			}
 		}
 	}
@@ -217,6 +256,7 @@ void Hitch_End( void )
 	if( !hitch.file )
 		return;
 
-	hitch.busy_ms += ( Platform_DoubleTime() - hitch.work_start ) * 1000.0;
+	hitch.last_busy_ms = ( Platform_DoubleTime() - hitch.work_start ) * 1000.0;
+	hitch.busy_ms += hitch.last_busy_ms;
 	Hitch_Report();
 }

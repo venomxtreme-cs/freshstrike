@@ -155,7 +155,18 @@ jobs:
             fi
           done
           cd android
-          ./gradlew --no-daemon assembleContinuous
+          # Maven Central regularly answers 429 to shared runner IPs; a dependency
+          # fetch failure is not a code failure, so retry instead of burning a run.
+          attempt=1
+          until ./gradlew --no-daemon assembleContinuous; do
+            attempt=$((attempt + 1))
+            if [ "$attempt" -gt 3 ]; then
+              echo "gradle failed after 3 attempts"
+              exit 1
+            fi
+            echo "gradle attempt $attempt failed, retrying in 20s"
+            sleep 20
+          done
 
       - name: collect apk
         run: |
@@ -293,7 +304,17 @@ jobs:
         working-directory: ${{ runner.temp }}/cs16/android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleGitRelease
+          # Same Maven Central 429 protection as the engine job.
+          attempt=1
+          until ./gradlew --no-daemon assembleGitRelease; do
+            attempt=$((attempt + 1))
+            if [ "$attempt" -gt 3 ]; then
+              echo "gradle failed after 3 attempts"
+              exit 1
+            fi
+            echo "gradle attempt $attempt failed, retrying in 20s"
+            sleep 20
+          done
 
       - name: sign apk with the ci debug key
         run: |
