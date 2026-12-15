@@ -59,9 +59,15 @@ jobs:
           java-version: '21'
 
       - uses: android-actions/setup-android@v3
+        with:
+          # v3 still defaults to `tools`, which cmdline-tools 16.0 no longer ships,
+          # so sdkmanager exits 1 and the whole job dies before our steps run.
+          packages: 'platform-tools'
 
       - name: sdk packages
         run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses > /dev/null
           sdkmanager --install \
             "platforms;android-35" "build-tools;35.0.0" \
             "cmake;3.22.1" "ndk;${NDK_VERSION}"
@@ -134,9 +140,14 @@ jobs:
           java-version: '21'
 
       - uses: android-actions/setup-android@v3
+        with:
+          # see the xash3d job: v3's default `tools` package no longer exists
+          packages: 'platform-tools'
 
       - name: sdk packages
         run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses > /dev/null
           sdkmanager --install \
             "platforms;android-36" "build-tools;35.0.0" \
             "cmake;3.22.1" "ndk;${NDK_CS16}"
