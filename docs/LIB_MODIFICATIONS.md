@@ -365,12 +365,12 @@ private files of glue over two public projects**, not a rewrite, and there is a 
 | `cl_dll/nk` HUD suite | 47 | 4 hooks | open |
 | `mainui_cpp` `Nk*` pages | 5 | 0 | open |
 | assets (copy from APK) | 0 | 0 | open |
-| **Android app shell** (Kotlin/JNI: `nkShowMotd`, `nkCloseMotd`, `nkPresencaPost`, `nkRestartGame`, backend URL) | 1 | 1 | open |
+| **Android app shell** (JNI: `presencePost`, `restartGame`; MOTD excluded, endpoint from engine's `presence_url`) | 0 | 1 (`XashActivity.java`) | **done** (`overlay/xash3d-fwgs/android/.../XashActivity.java`: background HTTP GET worker + cold-restart via alarm; no MOTD hooks, no hardcoded backend) |
 | **from-source APK pipeline** (`jniLibs`, assets, `gradlew`) | 1 | 0 | open |
 
 Totals: **100 new files** + **41 stock files patched** (28 engine incl. `ref_common.c`,
-5 GameUI, 4 client, 1 filesystem, 3 renderers, 1 `XashActivity.java`). 3 of 18 packages are
-done, 15 are open; the first-launch subset is host backend 1 + engine_mini 2 + engine
+5 GameUI, 4 client, 1 filesystem, 3 renderers, 1 `XashActivity.java`). 4 of 18 packages are
+done, 14 are open; the first-launch subset is host backend 1 + engine_mini 2 + engine
 `vgui_draw` 1 (+ hooks) + filesystem 1 ≈ **5 files**.
 
 Which public projects cover what inside the host:
