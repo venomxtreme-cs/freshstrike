@@ -87,8 +87,14 @@ jobs:
           # cannot check those out, which silently left them empty and made waf fail
           # with "Can't find 3rdparty/nanogl submodule".
           git submodule update --init --recursive --jobs 4
+          # nanogl and gl4es are marked `update = none` in .gitmodules, so the
+          # recursive update above skips them ("Skipping submodule ..."), and the
+          # Android build enables both (NANOGL/GL4ES default on). Ask for them by
+          # path: an explicit pathspec overrides update=none.
+          git submodule update --init --checkout --recursive --jobs 4 \
+            3rdparty/nanogl 3rdparty/gl4es/gl4es
           git submodule status --recursive > "$RUNNER_TEMP/submodules.txt" || true
-          for d in 3rdparty/nanogl 3rdparty/mainui 3rdparty/gl4es/gl4es; do
+          for d in 3rdparty/nanogl 3rdparty/gl4es/gl4es 3rdparty/mainui; do
             if [ -z "$(ls -A "$d" 2>/dev/null)" ]; then
               echo "submodule $d is empty"; grep -n "$d" "$RUNNER_TEMP/submodules.txt" || true; exit 1
             fi
