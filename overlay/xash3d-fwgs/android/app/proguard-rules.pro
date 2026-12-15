@@ -25,7 +25,6 @@
     java.lang.String loadAndroidID();
     java.lang.String getAndroidID();
     void saveAndroidID(java.lang.String);
-    // NextClient JNI hooks looked up from android.c (invisible to R8)
     void presencePost(java.lang.String);
     void restartGame();
     java.lang.String getCallingPackage();
