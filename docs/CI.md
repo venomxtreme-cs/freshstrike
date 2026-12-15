@@ -91,9 +91,20 @@ adds `cl_dll`, `3rdparty/ReGameDLL_CS`, `3rdparty/mainui_cpp` and `3rdparty/yapb
 `ndkVersion` is `28.2.13676358`, so the job installs that NDK too; our own `port/` libraries are
 built with `29.0.14206865` (same as the engine APK) and are compatible.
 
-Release output has no signing config upstream, so the job generates a throwaway keystore,
-`zipalign`s and `apksigner`s the APK. The artifact installs next to the original only after
-uninstalling it (different signature).
+Release output has no signing config upstream, so the job `zipalign`s and `apksigner`s
+(`--v1 --v2 --v3`) the APK with the committed debug key `tools/ci/ci.keystore` (alias
+`freshstrike`, store/key password `android`, `CN=freshstrike CI`, cert SHA-256
+`60:32:A2:85:...:C9:82`). Keeping the key in the repo — the same approach as upstream's
+`android/debug.keystore` — means every run produces the same signer, so a new build
+installs over the previous one. It is public by design and not for store releases. The
+artifact installs next to the original Play/developer app (different package id and
+signature), so the original does not need to be uninstalled. The engine job only signs
+an engine APK if upstream's build output is not already signed; that fallback uses the
+same committed key.
+
+Run `49434405576` and earlier cs16 artifacts were signed with a per-run generated key;
+if one of those was installed, uninstall it once with
+`adb uninstall su.xash.cs16client.freshstrike` before installing a current build.
 
 ## Running it
 

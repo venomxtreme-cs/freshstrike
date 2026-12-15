@@ -186,15 +186,17 @@ jobs:
           # An unsigned or v1-less APK is another "can't install" cause, so prove the
           # signature instead of assuming the buildType signed it.
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          ks="$RUNNER_TEMP/ci.keystore"
-          keytool -genkeypair -keystore "$ks" -storepass android -keypass android \
-            -alias ci -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=freshstrike CI" >/dev/null 2>&1
+          # Committed debug key so every run produces the same signer and a new
+          # build installs over the previous one (same scheme as upstream's
+          # android/debug.keystore). Public by design - never use for releases.
+          ks="$GITHUB_WORKSPACE/tools/ci/ci.keystore"
+          [ -f "$ks" ] || { echo "missing committed CI keystore: $ks"; exit 1; }
           for apk in "$RUNNER_TEMP"/artifacts/*.apk; do
             if ! "$bt/apksigner" verify "$apk" >/dev/null 2>&1; then
               echo "unsigned: $(basename "$apk") - signing with the CI key"
               "$bt/zipalign" -f -p 4 "$apk" "$RUNNER_TEMP/aligned.apk"
-              "$bt/apksigner" sign --ks "$ks" --ks-pass pass:android --key-pass pass:android \
+              "$bt/apksigner" sign --ks "$ks" --ks-key-alias freshstrike \
+                --ks-pass pass:android --key-pass pass:android \
                 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
                 --out "$apk" "$RUNNER_TEMP/aligned.apk"
             fi
@@ -267,10 +269,11 @@ jobs:
           else
             echo "no overlay/cs16-client yet - building pinned upstream"
           fi
-          # The official APK uses su.xash.cs16client and the developer's signature.
-          # Ours is signed with a throwaway CI key, so reusing that id makes Android
-          # refuse the install (INSTALL_FAILED_UPDATE_INCOMPATIBLE). Our own id lets
-          # both apps live side by side.
+          # The official APK uses su.xash.cs16client and the developer's signature;
+          # reusing that id would make Android refuse our install
+          # (INSTALL_FAILED_UPDATE_INCOMPATIBLE). Our own id lets both apps live
+          # side by side, and the committed CI key in tools/ci/ci.keystore keeps
+          # the signer stable so later builds install over earlier ones.
           sed -i 's/applicationId = "su.xash.cs16client"/applicationId = "su.xash.cs16client.freshstrike"/' \
             "$RUNNER_TEMP/cs16/android/app/build.gradle"
           grep -n 'applicationId' "$RUNNER_TEMP/cs16/android/app/build.gradle"
@@ -319,10 +322,13 @@ jobs:
       - name: sign apk with the ci debug key
         run: |
           set -euo pipefail
-          ks="$RUNNER_TEMP/ci.keystore"
-          keytool -genkeypair -keystore "$ks" -storepass android -keypass android \
-            -alias ci -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=freshstrike CI"
+          # Committed debug key (tools/ci/ci.keystore, alias freshstrike). A
+          # per-run keytool key would change the certificate every build and
+          # make Android refuse to install a new build over the old one
+          # (INSTALL_FAILED_UPDATE_INCOMPATIBLE). Public by design - never use
+          # for releases.
+          ks="$GITHUB_WORKSPACE/tools/ci/ci.keystore"
+          [ -f "$ks" ] || { echo "missing committed CI keystore: $ks"; exit 1; }
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           mkdir -p "$RUNNER_TEMP/artifacts"
           apks=$(find "$RUNNER_TEMP/cs16" -name '*.apk' -not -path '*/.intermediates/*')
@@ -335,7 +341,8 @@ jobs:
             # v1 + v2 explicitly: v1 is what pre-Android-7 devices check, v2 what
             # everything since checks; a default that guessed wrong is a classic
             # "package appears to be corrupt" on install.
-            "$bt/apksigner" sign --ks "$ks" --ks-pass pass:android --key-pass pass:android \
+            "$bt/apksigner" sign --ks "$ks" --ks-key-alias freshstrike \
+              --ks-pass pass:android --key-pass pass:android \
               --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
               --out "$out" "$RUNNER_TEMP/aligned.apk"
             "$bt/apksigner" verify --print-certs "$out" | head -3
