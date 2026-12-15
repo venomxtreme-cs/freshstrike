@@ -18,7 +18,8 @@ the NextClient change and why, so a later diff against a newer upstream pin stay
 | `engine/platform/platform.h` | declarations for the two hooks above, inside `#if XASH_ANDROID`. |
 | `engine/client/input/in_osk.c` + `engine/client/input.h` | `OSK_IsActive()` — true while the built-in IME owns input, so touch controls can stop injecting keys underneath the on-screen keyboard. |
 | `engine/client/cl_hitch.c` + `cl_hitch.h` | **new file**: frame-hitch profiler (`Hitch_Init/Shutdown/Begin/End`), the English rename of the dev's `cl_nk_tranco.c` (see `NAMING.md`). `nk_tranco_log` keeps the shipped contract: `0` off, `1` appends hitches (>25 ms) and 30 s summaries to `nk_trancos.log`, `2` also echoes them to the console. Cvar, values and log name stay verbatim because users' configs and existing installs use them. The dev's per-stage breakdown (`NK_Tranco_Marca` + `nk_tranco_nomes`) is not reconstructed — the stage names are not recoverable from the shipped binary — so the line reports frame interval, window average and engine work time instead. |
-| `engine/client/cl_main.c` | hooks the profiler: `Hitch_Init()` in `CL_Init`, `Hitch_Shutdown()` in `CL_Shutdown`, and `Hitch_Begin()`/`Hitch_End()` around the body of `Host_ClientFrame()`. Measuring between successive frames (rather than inside one) also counts the frame-timer wait, which is what the player feels as stutter. |
+| `engine/client/cl_presence.c` + `cl_presence.h` | **new file**: in-game presence publisher (`CL_PresenceInit/Frame/Shutdown`), the English rename of `cl_nk_presenca.c`. Sends `connect` / `heartbeat` (30 s) / `disconnect` to the app shell as the percent-encoded query string the shipped engine uses (`action=xash_%s&plataforma=xash_android&session=...&version=...&endereco=...&mapa=...[&nick=...][&modo=...]`); the Java side performs the request via `presencePost`. The developer hardcoded their own backend, so this port ships no endpoint: `presence_url` must be set or the module stays dormant. Query keys stay verbatim, see `NAMING.md`. |
+| `engine/client/cl_main.c` | hooks the profiler: `Hitch_Init()` in `CL_Init`, `Hitch_Shutdown()` in `CL_Shutdown`, and `Hitch_Begin()`/`Hitch_End()` around the body of `Host_ClientFrame()`. Measuring between successive frames (rather than inside one) also counts the frame-timer wait, which is what the player feels as stutter. It also calls `CL_PresenceInit/Shutdown/Frame` on the same lifecycle. |
 
 ## Deliberately not ported
 
@@ -31,7 +32,7 @@ the NextClient change and why, so a later diff against a newer upstream pin stay
 | File | Change | Notes |
 |---|---|---|
 | `engine/client/vgui/vgui_draw.c` | 41 extended VGUI2 ABI functions (`VGUI_*Vgui2` ×20, `VGui_*2` ×17, `VGUI_*_f` ×4) | **deferred**: that table is how the *developer's* prebuilt `libvgui2_support.so` talks to the engine. Our host (`port/vgui2_support`) speaks the stock `legacy_vguiapi_t` plus its own `InitAPIEx`, so nothing needs the 41 extra entries yet. It becomes necessary only if we load a GameUI built against the dev's host. |
-| `engine/client/cl_main.c` | `CL_Avatar_Tick`, `CL_QueryPlayers_f`, `CL_UI_PlayersCallback`, pause/unpause, disconnect-reason helpers | scoreboard avatars + pause (the hitch hooks are already done, above) |
+| `engine/client/cl_main.c` | `CL_Avatar_Tick`, `CL_QueryPlayers_f`, `CL_UI_PlayersCallback`, pause/unpause, disconnect-reason helpers | scoreboard avatars + pause (the hitch and presence hooks are already done, above) |
 | `engine/client/dll_int/cl_game.c` | `CL_ParseStatusOutput`, `CL_ParseSteamIDFromString`, `CL_ClearPlayerSteamIDs`, `Voice_GetSpeakingVolume` | SteamIDs feed the avatar/HUD code |
 | `engine/client/dll_int/cl_gameui.c` | `UI_AddServerPlayersToList` | server-browser player list |
 | `engine/client/input/in_joy.c` | 9 `Joy_Nk*` functions (cursor, touch hide, OSK, pad events) | touch controls in menus |
@@ -39,7 +40,7 @@ the NextClient change and why, so a later diff against a newer upstream pin stay
 | `engine/client/sound/*`, `soundlib/snd_mp3.c` | `S_NkThreadMix`, server-music helpers, `Voice_*`, `FS_ReadMpg`/`NK_*Mpg*` | server music + voice |
 | `engine/common/cmd.c`, `host.c`, `http/net_http_xash.c`, `masterlist.c`, `mod_bmodel.c` | userconfig strip, config-change hooks, `HTTP_*ToMemory`, query latency, clipnode fixups | |
 | `engine/client/parse/cl_server_ext.h` | sandbox cvar policy, delta strings, per-map sound swap | new file, see `LIB_MODIFICATIONS.md` §1.1 |
-| `engine/client/cl_presence.c`, `cl_ttf_text.c`, `auth/*` | presence publisher, TrueType text, auth ticket crypto | new files, English names per `NAMING.md` |
+| `engine/client/cl_ttf_text.c`, `auth/*` | TrueType text, auth ticket crypto | new files, English names per `NAMING.md` |
 | `platform/sdl2/vid_sdl2.c` | `VID_NudgeCompositorRepaint` + custom render resolution in `VID_SaveWindowSize` | GLES3 FBO path, see `RENDERING_BACKEND.md`. Check first whether stock `r_scene_scale` + `gl_fbo_nearest` (present in `ref/gl/gl_opengl.c`) already covers the custom-resolution behaviour before porting the override — that would make this a settings/CVAR task, not an engine patch. |
 | `platform/sdl2/joy_sdl2.c` | `Platform_Vibrate` | |
 | `server/sv_client.c`, `sv_cmds.c` | pause/unpause, `SV_Ack` | needs matching client code |

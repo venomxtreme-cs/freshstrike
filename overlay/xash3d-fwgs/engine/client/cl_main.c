@@ -16,9 +16,11 @@ GNU General Public License for more details.
 /*
  * NextClient overlay delta (docs/ENGINE_PATCHES.md):
  *   - include cl_hitch.h
- *   - CL_Init()      -> Hitch_Init()
- *   - CL_Shutdown()  -> Hitch_Shutdown()
- *   - Host_ClientFrame() -> Hitch_Begin() / Hitch_End() around the frame
+ *   - include cl_presence.h
+ *   - CL_Init()      -> Hitch_Init(), CL_PresenceInit()
+ *   - CL_Shutdown()  -> CL_PresenceShutdown(), Hitch_Shutdown()
+ *   - Host_ClientFrame() -> Hitch_Begin() around the frame, CL_PresenceFrame()
+ *     before Hitch_End()
  * Everything else is stock FWGS at the pinned commit.
  */
 
@@ -34,6 +36,7 @@ GNU General Public License for more details.
 #include "pm_local.h"
 #include "multi_emulator.h"
 #include "cl_hitch.h"	// NextClient: frame hitch profiler
+#include "cl_presence.h"	// NextClient: in-game presence publisher
 
 #define CL_CONNECTION_TIMEOUT 15.0f
 #define CL_CONNECTION_RETRIES 5
@@ -4108,6 +4111,9 @@ void Host_ClientFrame( void )
 	// adjust client time
 	CL_AdjustClock ();
 
+	// NextClient: publish presence while in game
+	CL_PresenceFrame();
+
 	// NextClient: close the frame timing window
 	Hitch_End();
 }
@@ -4153,6 +4159,9 @@ void CL_Init( void )
 
 	// NextClient: register nk_tranco_log and reset the profiler
 	Hitch_Init();
+
+	// NextClient: register the presence cvars and roll a session id
+	CL_PresenceInit();
 }
 
 /*
@@ -4172,7 +4181,8 @@ void CL_Shutdown( void )
 		Touch_WriteConfig();
 	}
 
-	// NextClient: flush and close the hitch log
+	// NextClient: tell the app shell the player left, then flush the hitch log
+	CL_PresenceShutdown();
 	Hitch_Shutdown();
 
 	Joy_Shutdown ();

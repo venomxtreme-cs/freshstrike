@@ -124,7 +124,8 @@ Functions follow the same rule: `CL_NkPresencaInit` → `CL_PresenceInit`,
 
 | String | Why |
 |---|---|
-| `hud_radar_*`, `cl_crosshair_*`, `joy_nk_*`, `nk_sandbox_*`, `nk_tranco_log`, `_vm_fov_scale`, `viewmodel_fov` | server/config contract: users' configs, server-pushed cvars and the existing binaries all use these names |
+| `hud_radar_*`, `cl_crosshair_*`, `joy_nk_*`, `nk_sandbox_*`, `nk_tranco_log`, `nk_presenca`, `_vm_fov_scale`, `viewmodel_fov` | server/config contract: users' configs, server-pushed cvars and the existing binaries all use these names |
+| `action=xash_*`, `plataforma`, `endereco`, `mapa`, `nick`, `modo` | presence query keys: the app shell/backend wire format, not identifiers we can rename |
 | `nk_trancos.log`, `nk_seed.txt`, `nk_sandbox_backup.txt`, `userconfig.cfg.bak_nkmenu` | on-disk artefacts the existing installs already have |
 | `vgui_support`, `InitAPI`, `GameUI007`, `GameUINext004`, `ServerBrowserEx001` | engine/host interface names |
 

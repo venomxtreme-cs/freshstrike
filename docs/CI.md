@@ -32,8 +32,9 @@ The workflow builds the pinned upstream trees, then overlays this repo on top be
 2. **`overlay/xash3d-fwgs/`** — copied over the engine tree if present. This is where the
    engine patch set lands: `vgui_draw.c` (VGUI ABI + `InitAPI` probe), `ref_common.c`
    (renderer order), `vid_sdl2.c` (custom render resolution), `filesystem/android.c`
-   (asset index), `android.c` (JNI hooks), `in_joy.c`/`voice.c`/`soundlib`, and
-   `cl_hitch.c` (frame-hitch profiler, hooked from `cl_main.c`).
+   (asset index), `android.c` (JNI hooks), `in_joy.c`/`voice.c`/`soundlib`,
+   `cl_hitch.c` (frame-hitch profiler) and `cl_presence.c` (presence publisher),
+   both hooked from `cl_main.c`.
 3. **`overlay/cs16-client/`** — copied over the game tree if present: `cl_dll/nk` HUD suite,
    `mainui_cpp` `Nk*` pages, client hooks.
 
