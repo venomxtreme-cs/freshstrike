@@ -330,9 +330,252 @@ void HostSurface::DrawFlushText()
 {
 }
 
+/*
+ * Minimal TGA reader for the VGUI2 surface.
+ *
+ * The engine's imagelib is not exported to support modules, so the host has to
+ * decode the image formats VGUI2 resources actually use and hand RGBA to the
+ * engine's UploadTexture callback.  Supported: uncompressed/RLE true-color
+ * (24/32-bit), colormapped (8-bit index, 24/32-bit palette) and grayscale
+ * (8/16-bit).  Rows are normalized to top-down, matching what the engine's
+ * Image_LoadTGA produces for the same file.
+ */
+static unsigned char *HostDecodeTGA( const unsigned char *data, int size, int &outWide, int &outTall )
+{
+	const unsigned char *end = data + size;
+	const unsigned char *p = data;
+	int idLength, cmapType, imageType, cmapFirst, cmapLength, cmapBits;
+	int wide, tall, pixelBits, attributes;
+
+	outWide = outTall = 0;
+
+	if( !data || size < 18 )
+		return nullptr;
+
+	idLength    = p[0];
+	cmapType    = p[1];
+	imageType   = p[2];
+	cmapFirst   = p[3] | ( p[4] << 8 );
+	cmapLength  = p[5] | ( p[6] << 8 );
+	cmapBits    = p[7];
+	wide        = p[12] | ( p[13] << 8 );
+	tall        = p[14] | ( p[15] << 8 );
+	pixelBits   = p[16];
+	attributes  = p[17];
+	p += 18;
+
+	if( wide <= 0 || tall <= 0 || wide > 8192 || tall > 8192 )
+		return nullptr;
+
+	if( idLength > 0 )
+	{
+		p += idLength;
+		if( p > end )
+			return nullptr;
+	}
+
+	if( imageType != 1 && imageType != 2 && imageType != 3 &&
+	    imageType != 9 && imageType != 10 && imageType != 11 )
+		return nullptr;
+
+	unsigned char palette[256][4];
+	memset( palette, 0, sizeof( palette ));
+
+	if( cmapType == 1 )
+	{
+		int entryBytes = ( cmapBits + 7 ) / 8;
+
+		if( entryBytes < 3 || entryBytes > 4 )
+			return nullptr;
+		if( ( size_t )( end - p ) < ( size_t )cmapLength * entryBytes )
+			return nullptr;
+
+		for( int i = 0; i < cmapLength; i++ )
+		{
+			int index = cmapFirst + i;
+
+			if( index >= 0 && index < 256 )
+			{
+				palette[index][0] = p[2];
+				palette[index][1] = p[1];
+				palette[index][2] = p[0];
+				palette[index][3] = entryBytes == 4 ? p[3] : 255;
+			}
+			p += entryBytes;
+		}
+	}
+
+	if(( imageType == 1 || imageType == 9 ) && pixelBits != 8 )
+		return nullptr;
+	if(( imageType == 2 || imageType == 10 ) && pixelBits != 24 && pixelBits != 32 )
+		return nullptr;
+	if(( imageType == 3 || imageType == 11 ) && pixelBits != 8 && pixelBits != 16 )
+		return nullptr;
+
+	const int total = wide * tall;
+	unsigned char *rgba = ( unsigned char * )malloc( ( size_t )total * 4 );
+
+	if( !rgba )
+		return nullptr;
+
+	auto readPixel = [&]( unsigned char &r, unsigned char &g, unsigned char &b, unsigned char &a ) -> bool
+	{
+		if( imageType == 1 || imageType == 9 )
+		{
+			if( p >= end )
+				return false;
+			int index = *p++;
+			r = palette[index][0];
+			g = palette[index][1];
+			b = palette[index][2];
+			a = palette[index][3];
+		}
+		else if( imageType == 2 || imageType == 10 )
+		{
+			if( pixelBits == 32 )
+			{
+				if( p + 4 > end )
+					return false;
+				b = p[0]; g = p[1]; r = p[2]; a = p[3];
+				p += 4;
+			}
+			else
+			{
+				if( p + 3 > end )
+					return false;
+				b = p[0]; g = p[1]; r = p[2]; a = 255;
+				p += 3;
+			}
+		}
+		else
+		{
+			if( pixelBits == 16 )
+			{
+				if( p + 2 > end )
+					return false;
+				r = g = b = p[0]; a = p[1];
+				p += 2;
+			}
+			else
+			{
+				if( p >= end )
+					return false;
+				r = g = b = *p++; a = 255;
+			}
+		}
+		return true;
+	};
+
+	const bool compressed = ( imageType >= 9 );
+	int pixel = 0;
+
+	while( pixel < total )
+	{
+		int run = 1;
+		bool rle = false;
+
+		if( compressed )
+		{
+			if( p >= end )
+			{
+				free( rgba );
+				return nullptr;
+			}
+			int packet = *p++;
+			run = 1 + ( packet & 0x7f );
+			rle = ( packet & 0x80 ) != 0;
+		}
+
+		if( rle )
+		{
+			unsigned char r, g, b, a;
+
+			if( !readPixel( r, g, b, a ))
+			{
+				free( rgba );
+				return nullptr;
+			}
+			for( int i = 0; i < run && pixel < total; i++, pixel++ )
+			{
+				unsigned char *dst = rgba + ( size_t )pixel * 4;
+				dst[0] = r; dst[1] = g; dst[2] = b; dst[3] = a;
+			}
+		}
+		else
+		{
+			for( int i = 0; i < run && pixel < total; i++, pixel++ )
+			{
+				unsigned char r, g, b, a;
+
+				if( !readPixel( r, g, b, a ))
+				{
+					free( rgba );
+					return nullptr;
+				}
+				unsigned char *dst = rgba + ( size_t )pixel * 4;
+				dst[0] = r; dst[1] = g; dst[2] = b; dst[3] = a;
+			}
+		}
+	}
+
+	// TGA default origin is bottom-left; UploadTexture expects top-down rows.
+	if( !( attributes & 0x20 ))
+	{
+		for( int y = 0; y < tall / 2; y++ )
+		{
+			unsigned char *top = rgba + ( size_t )y * wide * 4;
+			unsigned char *bottom = rgba + ( size_t )( tall - 1 - y ) * wide * 4;
+
+			for( int x = 0; x < wide * 4; x++ )
+			{
+				unsigned char tmp = top[x];
+				top[x] = bottom[x];
+				bottom[x] = tmp;
+			}
+		}
+	}
+
+	outWide = wide;
+	outTall = tall;
+	return rgba;
+}
+
 void HostSurface::DrawSetTextureFile( int id, const char *filename, int hardwareFilter, bool forceReload )
 {
-	(void)id; (void)filename; (void)hardwareFilter; (void)forceReload;
+	(void)hardwareFilter; (void)forceReload;
+
+	if( id <= 0 || !filename || !*filename )
+		return;
+	if( !g_host.haveDrawApi || !g_host.drawApi.UploadTexture )
+		return;
+	if( !g_host.engfuncs || !g_host.engfuncs->COM_LoadFile )
+		return;
+
+	int length = 0;
+	unsigned char *data = g_host.engfuncs->COM_LoadFile( filename, 0, &length );
+
+	if( !data && !strchr( filename, '.' ))
+	{
+		char path[512];
+
+		snprintf( path, sizeof( path ), "%s.tga", filename );
+		data = g_host.engfuncs->COM_LoadFile( path, 0, &length );
+	}
+
+	if( !data || length <= 0 )
+		return;
+
+	int wide = 0, tall = 0;
+	unsigned char *rgba = HostDecodeTGA( data, length, wide, tall );
+
+	if( g_host.engfuncs->COM_FreeFile )
+		g_host.engfuncs->COM_FreeFile( data );
+
+	if( !rgba )
+		return;
+
+	g_host.drawApi.UploadTexture( id, ( const char * )rgba, wide, tall );
+	free( rgba );
 }
 
 vgui2::IHTML *HostSurface::CreateHTMLWindow( vgui2::IHTMLEvents *events, vgui2::VPANEL context )
@@ -353,7 +596,12 @@ void HostSurface::DeleteHTMLWindow( vgui2::IHTML *htmlwin )
 
 void HostSurface::DrawSetTextureRGBA( int id, const unsigned char *rgba, int wide, int tall, int hardwareFilter, bool forceReload )
 {
-	(void)id; (void)rgba; (void)wide; (void)tall; (void)hardwareFilter; (void)forceReload;
+	(void)hardwareFilter; (void)forceReload;
+
+	if( id <= 0 || !rgba || wide <= 0 || tall <= 0 )
+		return;
+	if( g_host.haveDrawApi && g_host.drawApi.UploadTexture )
+		g_host.drawApi.UploadTexture( id, ( const char * )rgba, wide, tall );
 }
 
 void HostSurface::DrawSetTexture( int id )
@@ -393,8 +641,7 @@ void HostSurface::DrawTexturedRect( int x0, int y0, int x1, int y1 )
 
 bool HostSurface::IsTextureIDValid( int id )
 {
-	(void)id;
-	return true;
+	return id > 0;
 }
 
 int HostSurface::CreateNewTextureID( bool procedural )

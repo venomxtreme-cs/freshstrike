@@ -378,7 +378,7 @@ jobs:
             "$RUNNER_TEMP/cs16/android/app/build.gradle"
           grep -n 'applicationId' "$RUNNER_TEMP/cs16/android/app/build.gradle"
           python3 tools/ci/patch_cs16_assets.py \
-            "$RUNNER_TEMP/cs16/android/app/build.gradle"
+            "$RUNNER_TEMP/cs16/CMakeLists.txt"
           # Same ABI wiring as the engine job: write the list into defaultConfig
           # instead of using the single-ABI injected property.
           python3 tools/ci/patch_android_abis.py game \
@@ -446,7 +446,10 @@ jobs:
       - name: stage nextclient assets for the cs16 apk
         run: |
           set -euo pipefail
-          assets="$RUNNER_TEMP/cs16-nextclient-assets"
+          # cs16-client's CMake writes its generated extras into this same tree.
+          # Staging here (with the REMOVE_RECURSE patched out) lets CMake merge
+          # the extras on top instead of AGP rejecting duplicate asset paths.
+          assets="$RUNNER_TEMP/cs16/android/app/src/main/assets"
           rm -rf "$assets"
           mkdir -p "$assets/platform"
           cp -a "$RUNNER_TEMP/ncl/NextClient/assets/cstrike/." "$assets/"
@@ -461,8 +464,6 @@ jobs:
 
       - name: build apk
         working-directory: ${{ runner.temp }}/cs16/android
-        env:
-          CS16_NEXTCLIENT_ASSETS: ${{ runner.temp }}/cs16-nextclient-assets
         run: |
           chmod +x gradlew
           # Same Maven Central 429 protection (mirror init script + retries) as

@@ -157,10 +157,10 @@ public:
 
 	void OnMessage( const KeyValues *params, vgui2::VPANEL ifromPanel ) override
 	{
+		// Container panels only group real panels; the sender owns params and
+		// frees it after delivery, so this must not take ownership of it.
+		(void)params;
 		(void)ifromPanel;
-		KeyValues *kv = const_cast<KeyValues *>( params );
-		if( kv )
-			HostDeleteKeyValues( kv );
 	}
 
 	vgui2::VPANEL GetCurrentKeyFocus() override

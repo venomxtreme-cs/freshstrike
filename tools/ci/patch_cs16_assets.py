@@ -1,48 +1,51 @@
 #!/usr/bin/env python3
-"""Add the staged NextClient asset tree to the CS16 launcher APK.
+"""Keep the pre-staged NextClient assets when the CS16 CMake project configures.
 
-The cs16-client CMake project writes its own generated extras into
-android/app/src/main/assets at configure time (it deletes that directory
-first), so NextClient assets cannot live there.  They are staged in a
-separate directory and added as an extra Gradle asset source set, which
-also lets them override the upstream extras where paths overlap.
+cs16-client's root CMakeLists.txt does
+
+    file(REMOVE_RECURSE ${EXTRAS_OUTPUT})
+    file(COPY ${EXTRAS_FILES} ... DESTINATION ${EXTRAS_OUTPUT})
+
+on every configure, which would delete the NextClient asset tree that CI stages
+into android/app/src/main/assets before Gradle runs.  Dropping the removal turns
+the copy into a merge: the upstream extras land on top of the NextClient files,
+which is exactly the layering the launcher APK needs.  Using one asset directory
+also avoids AGP's "Duplicate resources" failure that a second Gradle asset
+source set produces for the files both trees share.
 """
 from __future__ import annotations
 
 import sys
 
+NEEDLE = "file(REMOVE_RECURSE ${EXTRAS_OUTPUT})"
+REPLACEMENT = (
+    "# CI stages the NextClient assets here before Gradle runs; keep them so the\n"
+    "\t# extras COPY below merges instead of wiping the tree.\n"
+    "\t# file(REMOVE_RECURSE ${EXTRAS_OUTPUT})"
+)
+
 
 def main() -> int:
     if len(sys.argv) != 2:
-        print(f"usage: {sys.argv[0]} <android/app/build.gradle>", file=sys.stderr)
+        print(f"usage: {sys.argv[0]} <cs16-client/CMakeLists.txt>", file=sys.stderr)
         return 2
 
     path = sys.argv[1]
     with open(path, "r", encoding="utf-8") as f:
         text = f.read()
 
-    marker = "CS16_NEXTCLIENT_ASSETS"
-    if marker in text:
-        print(f"{path}: NextClient asset source set already present")
+    if "CI stages the NextClient assets" in text:
+        print(f"{path}: asset merge already enabled")
         return 0
 
-    needle = "android {\n"
-    if needle not in text:
-        print(f"{path}: could not find 'android {{' block", file=sys.stderr)
+    if NEEDLE not in text:
+        print(f"{path}: could not find '{NEEDLE}'", file=sys.stderr)
         return 1
 
-    block = (
-        "android {\n"
-        "\tsourceSets {\n"
-        "\t\tmain {\n"
-        "\t\t\tassets.srcDirs += [System.getenv(\"CS16_NEXTCLIENT_ASSETS\")]\n"
-        "\t\t}\n"
-        "\t}\n"
-    )
-    text = text.replace(needle, block, 1)
+    text = text.replace(NEEDLE, REPLACEMENT, 1)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
-    print(f"{path}: added NextClient assets source set")
+    print(f"{path}: extras now merge into the pre-staged assets")
     return 0
 
 
