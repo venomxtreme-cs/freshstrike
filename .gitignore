@@ -29,3 +29,5 @@ reference/
 *.suo
 Thumbs.db
 .DS_Store
+
+tools/ci/__pycache__/

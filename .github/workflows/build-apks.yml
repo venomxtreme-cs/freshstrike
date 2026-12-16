@@ -452,6 +452,9 @@ jobs:
           assets="$RUNNER_TEMP/cs16/android/app/src/main/assets"
           rm -rf "$assets"
           mkdir -p "$assets/platform"
+          # Host-authored minimal resources (GameMenu.res) so GameUI starts even
+          # when the game data directory has no base CS resource tree yet.
+          cp -a port/gameui/fallback_assets/. "$assets/"
           cp -a "$RUNNER_TEMP/ncl/NextClient/assets/cstrike/." "$assets/"
           cp -a "$RUNNER_TEMP/ncl/NextClient/assets/platform/." "$assets/platform/"
           # Leftovers the upstream tree keeps around; not meant for players.
@@ -520,6 +523,7 @@ jobs:
           done
           reqs="$reqs --require assets/resource/nextclient_english.txt --require assets/Resource/nextclient_english.txt"
           reqs="$reqs --require assets/platform/defaults/MasterServer.vdf --require assets/gfx/vgui2/800corner1.tga"
+          reqs="$reqs --require assets/Resource/GameMenu.res"
           python3 tools/ci/apk_manifest.py "$apk" $reqs
 
       - uses: actions/upload-artifact@v4
