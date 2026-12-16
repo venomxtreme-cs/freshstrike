@@ -40,15 +40,12 @@ public:
 
 	void Think() override
 	{
-		if( !g_host.ipanel || !m_vpanel )
-			return;
-		int count = g_host.ipanel->GetChildCount( m_vpanel );
-		for( int i = 0; i < count; ++i )
-		{
-			vgui2::VPANEL child = g_host.ipanel->GetChild( m_vpanel, i );
-			if( g_host.ipanel->IsVisible( child ))
-				g_host.ipanel->Think( child );
-		}
+		/*
+		 * ISurface::SolveTraverse already recurses through the panel tree and
+		 * calls IPanel::Think for every visible panel.  Walking the children
+		 * here as well would invoke each OnThink twice per frame (breaking key
+		 * repeat and animation timing), so containers only group panels.
+		 */
 	}
 
 	void PerformApplySchemeSettings() override

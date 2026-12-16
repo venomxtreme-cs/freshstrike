@@ -282,8 +282,16 @@ static void HostStartupImpl( const char *clientlib, int width, int height )
 	CreateInterfaceFn gameUIFactory = (CreateInterfaceFn)dlsym( g_host.modGameUI, "CreateInterface" );
 	if( !gameUIFactory )
 	{
-		NkLog( "HostStartupImpl: libGameUI has no CreateInterface" );
-		return;
+		/*
+		 * libGameUI is linked with libvgui2 as a dependency and both carry the
+		 * tier1 interface registry.  When the linker binds GameUI's
+		 * InterfaceReg/CreateInterface references to libvgui2's copies (which is
+		 * what happens in our build), the GameUI interfaces are registered in
+		 * libvgui2's list and libGameUI itself has no local CreateInterface.
+		 * Fall back to libvgui2's factory instead of treating that as fatal.
+		 */
+		NkLog( "HostStartupImpl: libGameUI has no local CreateInterface, using libvgui2 registry" );
+		gameUIFactory = vgui2Factory;
 	}
 
 	g_host.modSteam = LoadFromGameDir( "libsteam_api.so", true );
