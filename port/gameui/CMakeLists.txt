@@ -494,3 +494,37 @@ set_target_properties(gameui PROPERTIES
     OUTPUT_NAME "GameUI"
     PREFIX "lib"
 )
+
+# ---------------------------------------------------------------------------
+# vgui2_support (typed VGUI2/GameUI host, libvgui2_support.so)
+# ---------------------------------------------------------------------------
+add_library(vgui2_support SHARED
+    "${CMAKE_CURRENT_SOURCE_DIR}/../vgui2_support/src/host_surface.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../vgui2_support/src/host_interfaces.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../vgui2_support/src/vgui2_glue.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../vgui2_support/src/vgui2_input.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../vgui2_support/src/vgui2_startup.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../vgui2_support/src/vgui2_log.cpp"
+)
+
+target_include_directories(vgui2_support PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../vgui2_support/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../engine"
+    "${XASH_ENGINE_ROOT}/engine"
+    ${SDK_INCLUDE_PATHS}
+)
+
+target_compile_definitions(vgui2_support PRIVATE ${SDK_DEFINES} NOMINMAX)
+target_compile_features(vgui2_support PRIVATE cxx_std_23)
+target_compile_options(vgui2_support PRIVATE -fexceptions -frtti -fms-extensions -w)
+target_link_libraries(vgui2_support PRIVATE dl log m)
+# Keep libc++ / static helper symbols out of the host's dynamic export table:
+# only the four NK_EXPORT entry points (GetVGUISupportAPI, InitAPI, InitAPIEx,
+# Vgui2_NextEngineMiniFactory) should be visible.
+target_link_options(vgui2_support PRIVATE -Wl,--exclude-libs,ALL)
+set_target_properties(vgui2_support PROPERTIES
+    OUTPUT_NAME "vgui2_support"
+    PREFIX "lib"
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
+)

@@ -15,37 +15,6 @@ set(XASH_ENGINE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../upstream/xash3d-fwgs"
     CACHE PATH "xash3d-fwgs checkout (must contain engine/vgui_api.h)")
 
 # ---------------------------------------------------------------------------
-# GameUI host
-# ---------------------------------------------------------------------------
-add_library(vgui2_support SHARED
-    vgui2_support/src/vgui2_startup.cpp
-    vgui2_support/src/vgui2_glue.cpp
-    vgui2_support/src/vgui2_input.cpp
-    vgui2_support/src/vgui2_log.cpp
-)
-
-target_include_directories(vgui2_support PRIVATE
-    engine
-    vgui2_support/src
-    # stock engine/vgui_api.h (legacy_vguiapi_t) - the ABI InitAPI() must speak
-    ${XASH_ENGINE_ROOT}/engine
-)
-
-target_compile_options(vgui2_support PRIVATE -fno-exceptions -fno-rtti -fvisibility=hidden -Wall)
-target_link_libraries(vgui2_support PRIVATE dl log)
-
-# The reference host exports only InitAPI (everything else is hidden).
-set_target_properties(vgui2_support PROPERTIES
-    CXX_VISIBILITY_PRESET hidden
-    VISIBILITY_INLINES_HIDDEN ON
-)
-
-set_target_properties(vgui2_support PROPERTIES
-    PREFIX "lib"
-    OUTPUT_NAME "vgui2_support"
-)
-
-# ---------------------------------------------------------------------------
 # tier0 / vstdlib shims
 #
 # These are NOT public code: the reference build has

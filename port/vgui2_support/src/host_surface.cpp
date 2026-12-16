@@ -1,0 +1,1059 @@
+#include "host_surface.h"
+
+#include <algorithm>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "vgui2_log.h"
+
+using vgui2::VPANEL;
+using vgui2::HFont;
+using vgui2::HCursor;
+using vgui2::HTexture;
+
+static inline float InterpTCoord( float val, float mins, float maxs, float tMin, float tMax )
+{
+	float flPercent;
+	if( mins != maxs )
+		flPercent = ( float )( val - mins ) / ( maxs - mins );
+	else
+		flPercent = 0.5f;
+	return tMin + ( tMax - tMin ) * flPercent;
+}
+
+HostSurface::HostSurface()
+{
+	_embeddedPanel = 0;
+	_translateX = _translateY = 0;
+	_scissorLeft = _scissorTop = _scissorRight = _scissorBottom = 0;
+	for( int i = 0; i < 4; i++ )
+	{
+		_drawColor[i] = 255;
+		_drawTextColor[i] = 255;
+		_surfaceBounds[i] = 0;
+	}
+	memset( &_screeninfo, 0, sizeof( _screeninfo ));
+	_screeninfo.iSize = sizeof( _screeninfo );
+	_drawTextPos[0] = _drawTextPos[1] = 0;
+	_currentFont = 0;
+	_currentTexture = 0;
+	_restrictedPanel = 0;
+	_modalPanel = 0;
+	_currentCursor = 0;
+	_cursorLocked = false;
+	_needMouse = true;
+	_needKB = true;
+	_ignoreMouseVisCalc = false;
+	_allowJavaScript = false;
+	_translateExtendedKeys = true;
+	_alphaMul = 1.0f;
+	strncpy( _language, "english", sizeof( _language ));
+	_language[sizeof( _language ) - 1] = 0;
+}
+
+HostSurface *HostSurface_Create( void )
+{
+	return new HostSurface();
+}
+
+void HostSurface::Init( VPANEL embeddedPanel )
+{
+	if( g_host.engfuncs && g_host.engfuncs->pfnGetScreenInfo )
+	{
+		goldsrc::SCREENINFO info;
+		memset( &info, 0, sizeof( info ));
+		info.iSize = sizeof( info );
+		g_host.engfuncs->pfnGetScreenInfo( &info );
+		SetScreenInfo( &info );
+		SetScreenBounds( 0, 0, info.iWidth, info.iHeight );
+	}
+	else
+	{
+		SetScreenBounds( 0, 0, g_host.width, g_host.height );
+		_screeninfo.iWidth = g_host.width;
+		_screeninfo.iHeight = g_host.height;
+	}
+	SetEmbeddedPanel( embeddedPanel );
+}
+
+void HostSurface::SetScreenBounds( int x, int y, int wide, int tall )
+{
+	_surfaceBounds[0] = x;
+	_surfaceBounds[1] = y;
+	_surfaceBounds[2] = wide;
+	_surfaceBounds[3] = tall;
+}
+
+void HostSurface::SetScreenInfo( const goldsrc::SCREENINFO *scrinfo )
+{
+	if( !scrinfo )
+		return;
+	size_t n = ( size_t )scrinfo->iSize;
+	if( n == 0 || n > sizeof( _screeninfo ))
+		n = sizeof( _screeninfo );
+	memcpy( &_screeninfo, scrinfo, n );
+}
+
+void HostSurface::Shutdown()
+{
+}
+
+void HostSurface::RunFrame()
+{
+}
+
+VPANEL HostSurface::GetEmbeddedPanel()
+{
+	return _embeddedPanel;
+}
+
+void HostSurface::SetEmbeddedPanel( VPANEL panel )
+{
+	_embeddedPanel = panel;
+}
+
+void HostSurface::SetupPaintState( const PaintState &state )
+{
+	_translateX = state.translateX;
+	_translateY = state.translateY;
+	_scissorLeft = state.scissorLeft;
+	_scissorTop = state.scissorTop;
+	_scissorRight = state.scissorRight;
+	_scissorBottom = state.scissorBottom;
+}
+
+void HostSurface::PushMakeCurrent( VPANEL panel, bool useInsets )
+{
+	if( !g_host.ipanel )
+		return;
+
+	int inSets[4] = { 0, 0, 0, 0 };
+	int absExtents[4] = { 0, 0, 0, 0 };
+	int clipRect[4] = { 0, 0, 0, 0 };
+	int wide = 0, tall = 0;
+
+	if( useInsets )
+		g_host.ipanel->GetInset( panel, inSets[0], inSets[1], inSets[2], inSets[3] );
+
+	g_host.ipanel->GetAbsPos( panel, absExtents[0], absExtents[1] );
+	g_host.ipanel->GetSize( panel, wide, tall );
+	absExtents[2] = absExtents[0] + wide;
+	absExtents[3] = absExtents[1] + tall;
+	g_host.ipanel->GetClipRect( panel, clipRect[0], clipRect[1], clipRect[2], clipRect[3] );
+
+	PaintState state;
+	state.panel = panel;
+	state.translateX = inSets[0] + absExtents[0] - _surfaceBounds[0];
+	state.translateY = inSets[1] + absExtents[1] - _surfaceBounds[1];
+	state.scissorLeft = clipRect[0] - _surfaceBounds[0];
+	state.scissorTop = clipRect[1] - _surfaceBounds[1];
+	state.scissorRight = clipRect[2] - _surfaceBounds[0];
+	state.scissorBottom = clipRect[3] - _surfaceBounds[1];
+
+	_paintStack.push_back( state );
+	SetupPaintState( state );
+}
+
+void HostSurface::PopMakeCurrent( VPANEL panel )
+{
+	(void)panel;
+	if( _paintStack.empty() )
+		return;
+	_paintStack.pop_back();
+	if( !_paintStack.empty() )
+		SetupPaintState( _paintStack.back() );
+}
+
+void HostSurface::InitVertex( vpoint_t &vertex, int x, int y, float u, float v )
+{
+	vertex.point[0] = ( float )( x + _translateX );
+	vertex.point[1] = ( float )( y + _translateY );
+	vertex.coord[0] = u;
+	vertex.coord[1] = v;
+}
+
+bool HostSurface::ClipRect( const vpoint_t &inUL, const vpoint_t &inLR, vpoint_t *pOutUL, vpoint_t *pOutLR )
+{
+	if( _scissorLeft > inUL.point[0] )
+		pOutUL->point[0] = ( float )_scissorLeft;
+	else
+		pOutUL->point[0] = inUL.point[0];
+
+	if( _scissorRight <= inLR.point[0] )
+		pOutLR->point[0] = ( float )_scissorRight;
+	else
+		pOutLR->point[0] = inLR.point[0];
+
+	if( _scissorTop > inUL.point[1] )
+		pOutUL->point[1] = ( float )_scissorTop;
+	else
+		pOutUL->point[1] = inUL.point[1];
+
+	if( _scissorBottom <= inLR.point[1] )
+		pOutLR->point[1] = ( float )_scissorBottom;
+	else
+		pOutLR->point[1] = inLR.point[1];
+
+	if(( pOutUL->point[0] > pOutLR->point[0] ) || ( pOutUL->point[1] > pOutLR->point[1] ))
+		return false;
+
+	pOutUL->coord[0] = InterpTCoord( pOutUL->point[0], inUL.point[0], inLR.point[0], inUL.coord[0], inLR.coord[0] );
+	pOutLR->coord[0] = InterpTCoord( pOutLR->point[0], inUL.point[0], inLR.point[0], inUL.coord[0], inLR.coord[0] );
+	pOutUL->coord[1] = InterpTCoord( pOutUL->point[1], inUL.point[1], inLR.point[1], inUL.coord[1], inLR.coord[1] );
+	pOutLR->coord[1] = InterpTCoord( pOutLR->point[1], inUL.point[1], inLR.point[1], inUL.coord[1], inLR.coord[1] );
+	return true;
+}
+
+void HostSurface::DrawSetColor( int r, int g, int b, int a )
+{
+	_drawColor[0] = r;
+	_drawColor[1] = g;
+	_drawColor[2] = b;
+	_drawColor[3] = 255 - a;
+}
+
+void HostSurface::DrawSetColor( Color col )
+{
+	col.GetColor( _drawColor[0], _drawColor[1], _drawColor[2], _drawColor[3] );
+	_drawColor[3] = 255 - _drawColor[3];
+}
+
+void HostSurface::DrawFilledRect( int x0, int y0, int x1, int y1 )
+{
+	if( _drawColor[3] >= 255 )
+		return;
+	if( !g_host.haveDrawApi )
+		return;
+
+	vpoint_t rect[2], clipped[2];
+	InitVertex( rect[0], x0, y0, 0, 0 );
+	InitVertex( rect[1], x1, y1, 0, 0 );
+	if( !ClipRect( rect[0], rect[1], &clipped[0], &clipped[1] ))
+		return;
+
+	if( g_host.drawApi.SetupDrawingRect )
+		g_host.drawApi.SetupDrawingRect( _drawColor );
+	if( g_host.drawApi.EnableTexture )
+		g_host.drawApi.EnableTexture( false );
+	if( g_host.drawApi.DrawQuad )
+		g_host.drawApi.DrawQuad( &clipped[0], &clipped[1] );
+	if( g_host.drawApi.EnableTexture )
+		g_host.drawApi.EnableTexture( true );
+}
+
+void HostSurface::DrawOutlinedRect( int x0, int y0, int x1, int y1 )
+{
+	if( _drawColor[3] >= 255 )
+		return;
+	DrawFilledRect( x0, y0, x1, y0 + 1 );
+	DrawFilledRect( x0, y1 - 1, x1, y1 );
+	DrawFilledRect( x0, y0 + 1, x0 + 1, y1 - 1 );
+	DrawFilledRect( x1 - 1, y0 + 1, x1, y1 - 1 );
+}
+
+void HostSurface::DrawLine( int x0, int y0, int x1, int y1 )
+{
+	(void)x0; (void)y0; (void)x1; (void)y1;
+}
+
+void HostSurface::DrawPolyLine( int *px, int *py, int numPoints )
+{
+	(void)px; (void)py; (void)numPoints;
+}
+
+void HostSurface::DrawSetTextFont( HFont font )
+{
+	_currentFont = font;
+}
+
+void HostSurface::DrawSetTextColor( int r, int g, int b, int a )
+{
+	_drawTextColor[0] = r;
+	_drawTextColor[1] = g;
+	_drawTextColor[2] = b;
+	_drawTextColor[3] = a;
+}
+
+void HostSurface::DrawSetTextColor( Color col )
+{
+	col.GetColor( _drawTextColor[0], _drawTextColor[1], _drawTextColor[2], _drawTextColor[3] );
+}
+
+void HostSurface::DrawSetTextPos( int x, int y )
+{
+	_drawTextPos[0] = x;
+	_drawTextPos[1] = y;
+}
+
+void HostSurface::DrawGetTextPos( int &x, int &y )
+{
+	x = _drawTextPos[0];
+	y = _drawTextPos[1];
+}
+
+void HostSurface::DrawPrintText( const wchar_t *text, int textLen )
+{
+	if( !text || textLen <= 0 )
+		return;
+	for( int i = 0; i < textLen; ++i )
+		DrawUnicodeChar( text[i] );
+}
+
+void HostSurface::DrawUnicodeChar( wchar_t wch )
+{
+	if( !g_host.engfuncs || !g_host.engfuncs->pfnVGUI2DrawCharacterAdd )
+		return;
+	g_host.engfuncs->pfnVGUI2DrawCharacterAdd(
+		_drawTextPos[0] + _translateX,
+		_drawTextPos[1] + _translateY,
+		(int)wch,
+		_drawTextColor[0], _drawTextColor[1], _drawTextColor[2],
+		(unsigned int)_currentFont );
+	_drawTextPos[0] += GetCharacterWidth( _currentFont, (int)wch );
+}
+
+void HostSurface::DrawUnicodeCharAdd( wchar_t wch )
+{
+	if( !g_host.engfuncs || !g_host.engfuncs->pfnVGUI2DrawCharacterAdd )
+		return;
+	g_host.engfuncs->pfnVGUI2DrawCharacterAdd(
+		_drawTextPos[0] + _translateX,
+		_drawTextPos[1] + _translateY,
+		(int)wch,
+		_drawTextColor[0], _drawTextColor[1], _drawTextColor[2],
+		(unsigned int)_currentFont );
+}
+
+void HostSurface::DrawFlushText()
+{
+}
+
+void HostSurface::DrawSetTextureFile( int id, const char *filename, int hardwareFilter, bool forceReload )
+{
+	(void)id; (void)filename; (void)hardwareFilter; (void)forceReload;
+}
+
+vgui2::IHTML *HostSurface::CreateHTMLWindow( vgui2::IHTMLEvents *events, vgui2::VPANEL context )
+{
+	(void)events; (void)context;
+	return nullptr;
+}
+
+void HostSurface::PaintHTMLWindow( vgui2::IHTML *htmlwin )
+{
+	(void)htmlwin;
+}
+
+void HostSurface::DeleteHTMLWindow( vgui2::IHTML *htmlwin )
+{
+	(void)htmlwin;
+}
+
+void HostSurface::DrawSetTextureRGBA( int id, const unsigned char *rgba, int wide, int tall, int hardwareFilter, bool forceReload )
+{
+	(void)id; (void)rgba; (void)wide; (void)tall; (void)hardwareFilter; (void)forceReload;
+}
+
+void HostSurface::DrawSetTexture( int id )
+{
+	_currentTexture = id;
+	if( g_host.haveDrawApi && g_host.drawApi.BindTexture )
+		g_host.drawApi.BindTexture( id );
+}
+
+void HostSurface::DrawGetTextureSize( int id, int &wide, int &tall )
+{
+	wide = tall = 0;
+	if( !g_host.haveDrawApi || !g_host.drawApi.BindTexture || !g_host.drawApi.GetTextureSizes )
+		return;
+	int width = 0, height = 0;
+	g_host.drawApi.BindTexture( id );
+	g_host.drawApi.GetTextureSizes( &width, &height );
+	g_host.drawApi.BindTexture( _currentTexture );
+	wide = width;
+	tall = height;
+}
+
+void HostSurface::DrawTexturedRect( int x0, int y0, int x1, int y1 )
+{
+	if( !g_host.haveDrawApi || !g_host.drawApi.DrawQuad )
+		return;
+
+	vpoint_t rect[2], clipped[2];
+	InitVertex( rect[0], x0, y0, 0, 0 );
+	InitVertex( rect[1], x1, y1, 1, 1 );
+	if( !ClipRect( rect[0], rect[1], &clipped[0], &clipped[1] ))
+		return;
+	if( g_host.drawApi.SetupDrawingImage )
+		g_host.drawApi.SetupDrawingImage( _drawColor );
+	g_host.drawApi.DrawQuad( &clipped[0], &clipped[1] );
+}
+
+bool HostSurface::IsTextureIDValid( int id )
+{
+	(void)id;
+	return true;
+}
+
+int HostSurface::CreateNewTextureID( bool procedural )
+{
+	(void)procedural;
+	if( g_host.haveDrawApi && g_host.drawApi.GenerateTexture )
+		return g_host.drawApi.GenerateTexture();
+	return 0;
+}
+
+void HostSurface::DestroyTextureID( int id )
+{
+	(void)id;
+}
+
+bool HostSurface::IsCachedForRendering( int id, bool bSyncWait )
+{
+	(void)id; (void)bSyncWait;
+	return false;
+}
+
+void HostSurface::CopyFrontBufferToBackBuffer()
+{
+}
+
+void HostSurface::UncacheUnusedMaterials()
+{
+}
+
+void HostSurface::GetScreenSize( int &wide, int &tall )
+{
+	wide = _screeninfo.iWidth;
+	tall = _screeninfo.iHeight;
+}
+
+void HostSurface::SetAsTopMost( VPANEL panel, bool state )
+{
+	(void)panel; (void)state;
+}
+
+void HostSurface::BringToFront( VPANEL panel )
+{
+	if( !g_host.ipanel )
+		return;
+	g_host.ipanel->MoveToFront( panel );
+	if( g_host.ipanel->IsPopup( panel ))
+		MovePopupToFront( panel );
+}
+
+void HostSurface::SetForegroundWindow( VPANEL panel )
+{
+	BringToFront( panel );
+}
+
+void HostSurface::SetPanelVisible( VPANEL panel, bool state )
+{
+	(void)panel; (void)state;
+}
+
+void HostSurface::SetMinimized( VPANEL panel, bool state )
+{
+	if( !g_host.ipanel )
+		return;
+	if( state )
+		g_host.ipanel->SetVisible( panel, false );
+}
+
+bool HostSurface::IsMinimized( VPANEL panel )
+{
+	(void)panel;
+	return false;
+}
+
+void HostSurface::FlashWindow( VPANEL panel, bool state )
+{
+	(void)panel; (void)state;
+}
+
+void HostSurface::SetTitle( VPANEL panel, const wchar_t *title )
+{
+	(void)panel; (void)title;
+}
+
+void HostSurface::SetAsToolBar( VPANEL panel, bool state )
+{
+	(void)panel; (void)state;
+}
+
+void HostSurface::CreatePopup( VPANEL panel, bool minimised, bool showTaskbarIcon, bool disabled, bool mouseInput, bool kbInput )
+{
+	(void)minimised; (void)showTaskbarIcon; (void)disabled;
+	if( !g_host.ipanel )
+		return;
+	if( !g_host.ipanel->GetParent( panel ))
+		g_host.ipanel->SetParent( panel, GetEmbeddedPanel() );
+	g_host.ipanel->SetPopup( panel, true );
+	g_host.ipanel->SetKeyBoardInputEnabled( panel, kbInput );
+	g_host.ipanel->SetMouseInputEnabled( panel, mouseInput );
+	if( std::find( _popupList.begin(), _popupList.end(), panel ) == _popupList.end() )
+		_popupList.push_back( panel );
+}
+
+void HostSurface::SwapBuffers( VPANEL panel )
+{
+	(void)panel;
+}
+
+void HostSurface::Invalidate( VPANEL panel )
+{
+	(void)panel;
+}
+
+void HostSurface::SetCursor( HCursor cursor )
+{
+	_currentCursor = cursor;
+	if( g_host.haveDrawApi && g_host.drawApi.CursorSelect )
+		g_host.drawApi.CursorSelect((VGUI_DefaultCursor)cursor );
+}
+
+bool HostSurface::IsCursorVisible()
+{
+	return _currentCursor != (HCursor)dc_none;
+}
+
+void HostSurface::ApplyChanges()
+{
+}
+
+bool HostSurface::IsWithin( int x, int y )
+{
+	(void)x; (void)y;
+	return true;
+}
+
+bool HostSurface::HasFocus()
+{
+	return true;
+}
+
+bool HostSurface::SupportsFeature( SurfaceFeature_e feature )
+{
+	return feature < ESCAPE_KEY;
+}
+
+void HostSurface::RestrictPaintToSinglePanel( VPANEL panel )
+{
+	_restrictedPanel = panel;
+	if( g_host.input )
+		g_host.input->SetAppModalSurface( panel );
+}
+
+void HostSurface::SetModalPanel( VPANEL panel )
+{
+	_modalPanel = panel;
+}
+
+VPANEL HostSurface::GetModalPanel()
+{
+	return _restrictedPanel;
+}
+
+void HostSurface::UnlockCursor()
+{
+	_cursorLocked = false;
+}
+
+void HostSurface::LockCursor()
+{
+	_cursorLocked = true;
+}
+
+void HostSurface::SetTranslateExtendedKeys( bool state )
+{
+	_translateExtendedKeys = state;
+}
+
+VPANEL HostSurface::GetTopmostPopup()
+{
+	if( !_popupList.empty() )
+		return _popupList.back();
+	return 0;
+}
+
+void HostSurface::SetTopLevelFocus( VPANEL subFocus )
+{
+	if( !g_host.ipanel )
+		return;
+	while( subFocus )
+	{
+		if( g_host.ipanel->IsPopup( subFocus ))
+		{
+			BringToFront( subFocus );
+			break;
+		}
+		subFocus = g_host.ipanel->GetParent( subFocus );
+	}
+}
+
+HFont HostSurface::CreateFont()
+{
+	return 1;
+}
+
+bool HostSurface::AddGlyphSetToFont( HFont font, const char *windowsFontName, int tall, int weight, int blur, int scanlines, int flags, int lowRange, int highRange )
+{
+	(void)font; (void)windowsFontName; (void)tall; (void)weight; (void)blur;
+	(void)scanlines; (void)flags; (void)lowRange; (void)highRange;
+	return true;
+}
+
+bool HostSurface::AddCustomFontFile( const char *fontFileName )
+{
+	(void)fontFileName;
+	return true;
+}
+
+static inline int HostUtfIndex( int ch )
+{
+	if( g_host.haveDrawApi && g_host.drawApi.ProcessUtfChar )
+		ch = g_host.drawApi.ProcessUtfChar( ch );
+	if( ch < 0 || ch > 255 )
+		ch = 0;
+	return ch;
+}
+
+int HostSurface::GetFontTall( HFont font )
+{
+	(void)font;
+	return _screeninfo.iCharHeight;
+}
+
+void HostSurface::GetCharABCwide( HFont font, int ch, int &a, int &b, int &c )
+{
+	(void)font;
+	a = _screeninfo.charWidths[HostUtfIndex( ch )];
+	b = c = 0;
+}
+
+int HostSurface::GetCharacterWidth( HFont font, int ch )
+{
+	(void)font;
+	return _screeninfo.charWidths[HostUtfIndex( ch )];
+}
+
+void HostSurface::GetTextSize( HFont font, const wchar_t *text, int &wide, int &tall )
+{
+	(void)font;
+	wide = 0;
+	tall = _screeninfo.iCharHeight;
+	if( !text )
+		return;
+	for( ; *text != 0; ++text )
+		wide += _screeninfo.charWidths[HostUtfIndex((int)*text )];
+}
+
+VPANEL HostSurface::GetNotifyPanel()
+{
+	return 0;
+}
+
+void HostSurface::SetNotifyIcon( VPANEL context, HTexture icon, VPANEL panelToReceiveMessages, const char *text )
+{
+	(void)context; (void)icon; (void)panelToReceiveMessages; (void)text;
+}
+
+void HostSurface::PlaySound( const char *fileName )
+{
+	if( !fileName || !g_host.engfuncs || !g_host.engfuncs->pfnPlaySoundByName )
+		return;
+	g_host.engfuncs->pfnPlaySoundByName( fileName, 1.0f ); /* VOL_NORM */
+}
+
+int HostSurface::GetPopupCount()
+{
+	return (int)_popupList.size();
+}
+
+VPANEL HostSurface::GetPopup( int index )
+{
+	if( index >= 0 && index < (int)_popupList.size() )
+		return _popupList[index];
+	return 0;
+}
+
+bool HostSurface::ShouldPaintChildPanel( VPANEL childPanel )
+{
+	if( _restrictedPanel && g_host.ipanel && !g_host.ipanel->HasParent( childPanel, _restrictedPanel ))
+		return false;
+
+	bool isPopup = g_host.ipanel && g_host.ipanel->IsPopup( childPanel );
+	if( isPopup && g_host.ipanel )
+	{
+		for( int i = 0; i < GetPopupCount(); ++i )
+		{
+			if( childPanel == GetPopup( i ))
+			{
+				g_host.ipanel->Render_SetPopupVisible( childPanel, true );
+				break;
+			}
+		}
+	}
+	return !isPopup;
+}
+
+bool HostSurface::RecreateContext( VPANEL panel )
+{
+	(void)panel;
+	return true;
+}
+
+void HostSurface::AddPanel( VPANEL panel )
+{
+	if( g_host.ipanel && g_host.ipanel->IsPopup( panel ))
+		CreatePopup( panel, false, false, false, true, true );
+}
+
+void HostSurface::ReleasePanel( VPANEL panel )
+{
+	std::vector<VPANEL>::iterator it = std::find( _popupList.begin(), _popupList.end(), panel );
+	if( it != _popupList.end() )
+		_popupList.erase( it );
+	if( _restrictedPanel == panel )
+		_restrictedPanel = 0;
+	if( _modalPanel == panel )
+		_modalPanel = 0;
+}
+
+void HostSurface::MovePopupToFront( VPANEL panel )
+{
+	std::vector<VPANEL>::iterator it = std::find( _popupList.begin(), _popupList.end(), panel );
+	if( it != _popupList.end() )
+		_popupList.erase( it );
+	_popupList.push_back( panel );
+}
+
+void HostSurface::MovePopupToBack( VPANEL panel )
+{
+	std::vector<VPANEL>::iterator it = std::find( _popupList.begin(), _popupList.end(), panel );
+	if( it != _popupList.end() )
+		_popupList.erase( it );
+	_popupList.insert( _popupList.begin(), panel );
+}
+
+void HostSurface::InternalSchemeSettingsTraverse( VPANEL panel, bool force )
+{
+	if( !g_host.ipanel )
+		return;
+	int count = g_host.ipanel->GetChildCount( panel );
+	for( int i = 0; i < count; ++i )
+	{
+		VPANEL child = g_host.ipanel->GetChild( panel, i );
+		if( g_host.ipanel->IsVisible( child ) || force )
+			InternalSchemeSettingsTraverse( child, force );
+	}
+	g_host.ipanel->PerformApplySchemeSettings( panel );
+}
+
+void HostSurface::InternalThinkTraverse( VPANEL panel )
+{
+	if( !g_host.ipanel )
+		return;
+	g_host.ipanel->Think( panel );
+	int count = g_host.ipanel->GetChildCount( panel );
+	for( int i = 0; i < count; ++i )
+	{
+		VPANEL child = g_host.ipanel->GetChild( panel, i );
+		if( g_host.ipanel->IsVisible( child ))
+			InternalThinkTraverse( child );
+	}
+}
+
+void HostSurface::InternalSolveTraverse( VPANEL panel )
+{
+	if( !g_host.ipanel )
+		return;
+	g_host.ipanel->Solve( panel );
+	int count = g_host.ipanel->GetChildCount( panel );
+	for( int i = 0; i < count; ++i )
+	{
+		VPANEL child = g_host.ipanel->GetChild( panel, i );
+		if( g_host.ipanel->IsVisible( child ))
+			InternalSolveTraverse( child );
+	}
+}
+
+void HostSurface::SolveTraverse( VPANEL panel, bool forceApplySchemeSettings )
+{
+	InternalSchemeSettingsTraverse( panel, forceApplySchemeSettings );
+	InternalThinkTraverse( panel );
+	InternalSolveTraverse( panel );
+}
+
+void HostSurface::PaintTraverse( VPANEL panel )
+{
+	if( !g_host.ipanel || !panel )
+		return;
+	if( !g_host.ipanel->IsVisible( panel ))
+		return;
+
+	if( panel != GetEmbeddedPanel() )
+	{
+		g_host.ipanel->PaintTraverse( panel, true, true );
+		return;
+	}
+
+	if( _restrictedPanel )
+		panel = _restrictedPanel;
+
+	for( int i = 0; i < GetPopupCount(); ++i )
+		g_host.ipanel->Render_SetPopupVisible( GetPopup( i ), false );
+
+	g_host.ipanel->PaintTraverse( panel, true, true );
+
+	for( int i = 0; i < GetPopupCount(); ++i )
+	{
+		VPANEL pop = GetPopup( i );
+		if( g_host.ipanel->Render_GetPopupVisible( pop ))
+			g_host.ipanel->PaintTraverse( pop, true, true );
+	}
+}
+
+void HostSurface::EnableMouseCapture( VPANEL panel, bool state )
+{
+	(void)panel; (void)state;
+}
+
+void HostSurface::GetWorkspaceBounds( int &x, int &y, int &wide, int &tall )
+{
+	x = y = 0;
+	wide = tall = 0;
+	if( g_host.ipanel )
+		g_host.ipanel->GetSize( _embeddedPanel, wide, tall );
+}
+
+void HostSurface::GetAbsoluteWindowBounds( int &x, int &y, int &wide, int &tall )
+{
+	x = _surfaceBounds[0];
+	y = _surfaceBounds[1];
+	wide = _surfaceBounds[2];
+	tall = _surfaceBounds[3];
+}
+
+void HostSurface::GetProportionalBase( int &width, int &height )
+{
+	width = 640;
+	height = 480;
+}
+
+void HostSurface::CalculateMouseVisible()
+{
+	if( _ignoreMouseVisCalc )
+		return;
+
+	_needMouse = false;
+	_needKB = false;
+
+	for( int i = 0; i < GetPopupCount(); i++ )
+	{
+		VPANEL pop = GetPopup( i );
+		if( !pop || !g_host.ipanel )
+			continue;
+
+		bool isVisible = g_host.ipanel->IsVisible( pop );
+		VPANEL p = g_host.ipanel->GetParent( pop );
+
+		while( p && isVisible )
+		{
+			if( !g_host.ipanel->IsVisible( p ))
+			{
+				isVisible = false;
+				break;
+			}
+			p = g_host.ipanel->GetParent( p );
+		}
+
+		if( isVisible )
+		{
+			_needMouse = _needMouse || g_host.ipanel->IsMouseInputEnabled( pop );
+			_needKB = _needKB || g_host.ipanel->IsKeyBoardInputEnabled( pop );
+		}
+	}
+
+	UnlockCursor();
+	if( _needMouse )
+	{
+		SetCursor((HCursor)dc_arrow );
+	}
+	else
+	{
+		SetCursor((HCursor)dc_none );
+		LockCursor();
+	}
+}
+
+bool HostSurface::NeedKBInput()
+{
+	return _needKB;
+}
+
+bool HostSurface::HasCursorPosFunctions()
+{
+	return true;
+}
+
+void HostSurface::SurfaceGetCursorPos( int &x, int &y )
+{
+	x = y = 0;
+	if( g_host.haveDrawApi && g_host.drawApi.GetCursorPos )
+	{
+		int cx = 0, cy = 0;
+		g_host.drawApi.GetCursorPos( &cx, &cy );
+		x = cx;
+		y = cy;
+	}
+}
+
+void HostSurface::SurfaceSetCursorPos( int x, int y )
+{
+	(void)x; (void)y;
+}
+
+void HostSurface::DrawTexturedPolygon( vgui2::VGuiVertex *pVertices, int n )
+{
+	(void)pVertices; (void)n;
+}
+
+int HostSurface::GetFontAscent( HFont font, wchar_t wch )
+{
+	(void)font; (void)wch;
+	return 0;
+}
+
+void HostSurface::SetAllowHTMLJavaScript( bool state )
+{
+	_allowJavaScript = state;
+}
+
+void HostSurface::SetLanguage( const char *pchLang )
+{
+	if( pchLang && *pchLang )
+	{
+		strncpy( _language, pchLang, sizeof( _language ) - 1 );
+		_language[sizeof( _language ) - 1] = 0;
+	}
+	else
+	{
+		strncpy( _language, "english", sizeof( _language ));
+	}
+}
+
+const char *HostSurface::GetLanguage()
+{
+	return _language;
+}
+
+bool HostSurface::DeleteTextureByID( int id )
+{
+	(void)id;
+	return false;
+}
+
+void HostSurface::DrawUpdateRegionTextureBGRA( int nTextureID, int x, int y, const unsigned char *pchData, int wide, int tall )
+{
+	(void)nTextureID; (void)x; (void)y; (void)pchData; (void)wide; (void)tall;
+}
+
+void HostSurface::DrawSetTextureBGRA( int id, const unsigned char *bgra, int wide, int tall )
+{
+	if( !bgra || wide <= 0 || tall <= 0 )
+		return;
+	size_t count = ( size_t )wide * tall * 4;
+	unsigned char *rgba = ( unsigned char * )malloc( count );
+	if( !rgba )
+		return;
+	for( size_t i = 0; i < count; i += 4 )
+	{
+		rgba[i + 0] = bgra[i + 2];
+		rgba[i + 1] = bgra[i + 1];
+		rgba[i + 2] = bgra[i + 0];
+		rgba[i + 3] = bgra[i + 3];
+	}
+	if( g_host.haveDrawApi && g_host.drawApi.UploadTexture )
+		g_host.drawApi.UploadTexture( id, ( const char * )rgba, wide, tall );
+	free( rgba );
+}
+
+void HostSurface::CreateBrowser( VPANEL panel, IHTMLResponses *pBrowser, bool bPopupWindow, const char *pchUserAgentIdentifier )
+{
+	(void)panel; (void)pBrowser; (void)bPopupWindow; (void)pchUserAgentIdentifier;
+}
+
+void HostSurface::RemoveBrowser( VPANEL panel, IHTMLResponses *pBrowser )
+{
+	(void)panel; (void)pBrowser;
+}
+
+IHTMLChromeController *HostSurface::AccessChromeHTMLController()
+{
+	return nullptr;
+}
+
+bool HostSurface::setFullscreenMode( int wide, int tall, int bpp )
+{
+	(void)wide; (void)tall; (void)bpp;
+	return false;
+}
+
+void HostSurface::setWindowedMode()
+{
+}
+
+void HostSurface::SetAsTopMost( bool state )
+{
+	(void)state;
+}
+
+void HostSurface::SetAsToolBar( bool state )
+{
+	(void)state;
+}
+
+void HostSurface::PanelRequestFocus( VPANEL panel )
+{
+	(void)panel;
+}
+
+void HostSurface::EnableMouseCapture( bool state )
+{
+	(void)state;
+}
+
+void HostSurface::DrawPrintChar( int x, int y, int wide, int tall, float s0, float t0, float s1, float t1 )
+{
+	(void)s0; (void)t0; (void)s1; (void)t1;
+	DrawTexturedRect( x, y, x + wide, y + tall );
+}
+
+void HostSurface::SetNotifyIcon( vgui2::Image *image, VPANEL panel, char const *text )
+{
+	(void)image; (void)panel; (void)text;
+}
+
+bool HostSurface::SetWatchForComputerUse( bool state )
+{
+	(void)state;
+	return false;
+}
+
+double HostSurface::GetTimeSinceLastUse()
+{
+	return 0.0;
+}
+
+float HostSurface::DrawGetAlphaMultiplier() const
+{
+	return _alphaMul;
+}
+
+void HostSurface::DrawSetAlphaMultiplier( float a )
+{
+	_alphaMul = a;
+}

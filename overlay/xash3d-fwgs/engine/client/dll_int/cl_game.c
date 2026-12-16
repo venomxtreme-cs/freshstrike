@@ -24,6 +24,8 @@ GNU General Public License for more details.
  *     bots get a synthetic 0xBAD id derived from the entity number.
  *   - IVoiceTweak wrappers call the voice.c tweak implementation and the
  *     interface gains its fifth entry GetSpeakingVolume (NextClient ABI).
+ *   - gEngfuncs is non-static so the VGUI2 host overlay (vgui_draw.c) can hand
+ *     the engine callback table to InitAPIEx/Startup.
  * Everything else is stock FWGS at the pinned commit.
  */
 
@@ -4030,8 +4032,8 @@ static IVoiceTweak gVoiceApi =
 	Voice_GetSpeakingVolume,
 };
 
-// engine callbacks
-static cl_enginefunc_t gEngfuncs =
+// engine callbacks (exposed to the NextClient VGUI2 host in vgui_draw.c)
+cl_enginefunc_t gEngfuncs =
 {
 	pfnSPR_Load,
 	pfnSPR_Frames,

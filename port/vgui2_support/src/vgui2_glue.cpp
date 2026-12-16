@@ -1,114 +1,392 @@
 #include "vgui2_glue.h"
+#include "host_surface.h"
+
+#include <dlfcn.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <KeyValues.h>
+
 #include "vgui2_log.h"
+#include "nk_export.h"
 
-VGui2Interfaces g_vgui2;
-bool g_vgui2Ready;
+HostRuntime g_host;
 
-/* Each entry: display name, primary interface string, fallback string.
- * The fallback exists because the NextClient build registers a "Next" flavour of
- * surface/scheme (VGUI_SurfaceNext001 is the string found inside libGameUI.so). */
-struct InterfaceRequest
+static HostSurface *g_hostSurface;
+static CreateInterfaceFn g_factories[4];
+static int g_factoryCount;
+static void (*g_kvDeleteThis)( KeyValues * );
+
+void HostDeleteKeyValues( KeyValues *kv )
 {
-	const char *label;
-	const char *version;
-	const char *fallback;
-	void **slot;
-};
+	if( kv && g_kvDeleteThis )
+		g_kvDeleteThis( kv );
+}
 
-static void *TryFactories( VGui2CreateInterfaceFn *factories, int count, const char *version )
+/* provided by host_interfaces.cpp */
+void *HostSurface_GetSingleton( void )
 {
-	for( int i = 0; i < count; i++ )
+	if( !g_hostSurface )
+		g_hostSurface = HostSurface_Create();
+	return g_hostSurface;
+}
+
+static void *LoadFromGameDir( const char *soname, bool global )
+{
+	const char *dir = getenv( "XASH3D_GAMELIBDIR" );
+	char path[1024];
+	int flags = RTLD_NOW | ( global ? RTLD_GLOBAL : RTLD_LOCAL );
+
+	if( dir && *dir )
 	{
-		if( !factories[i] )
-			continue;
+		snprintf( path, sizeof( path ), "%s/%s", dir, soname );
+		void *h = dlopen( path, flags );
+		if( h )
+		{
+			NkLog( "dlopen ok: %s", path );
+			return h;
+		}
+		NkLog( "dlopen failed: %s: %s", path, dlerror() );
+	}
+	void *h = dlopen( soname, flags );
+	if( !h )
+		NkLog( "dlopen failed: %s: %s", soname, dlerror() );
+	return h;
+}
 
-		void *iface = factories[i]( version, NULL );
+static void NkPreload( const char *soname )
+{
+	const char *dir = getenv( "XASH3D_GAMELIBDIR" );
+	if( !dir || !*dir )
+		return;
+	char path[1024];
+	snprintf( path, sizeof( path ), "%s/%s", dir, soname );
+	if( !dlopen( path, RTLD_NOW | RTLD_GLOBAL ))
+		NkLog( "preload %s failed: %s", path, dlerror() );
+}
+
+static void *TryFactories( const char *version )
+{
+	for( int i = 0; i < g_factoryCount; ++i )
+	{
+		if( !g_factories[i] )
+			continue;
+		int code = 0;
+		void *iface = g_factories[i]( version, &code );
 		if( iface )
 			return iface;
 	}
-	return NULL;
+	return nullptr;
 }
 
-int VGui2GlueInit( VGui2CreateInterfaceFn *factories, int count, const char *appName )
+void *HostResolveInterface( const char *version )
 {
-	InterfaceRequest requests[] = {
-		{ "KeyValues",       "KeyValues003",           NULL,                    &g_vgui2.keyValues     },
-		{ "ivgui",           "VGUI_ivgui006",          NULL,                    &g_vgui2.ivgui         },
-		{ "Localize",        "VGUI_Localize003",       NULL,                    &g_vgui2.localize      },
-		{ "FileSystem",      "VFileSystem009",         NULL,                    &g_vgui2.filesystem    },
-		{ "Panel",           "VGUI_Panel007",          NULL,                    &g_vgui2.panel         },
-		{ "Surface",         "VGUI_Surface026",        "VGUI_SurfaceNext001",   &g_vgui2.surface       },
-		{ "Scheme",          "VGUI_Scheme009",         "VGUI_SchemeNext001",    &g_vgui2.scheme        },
-		{ "System",          "VGUI_System009",         NULL,                    &g_vgui2.system        },
-		{ "Input",           "VGUI_Input004",          NULL,                    &g_vgui2.input         },
-		{ "InputInternal",   "VGUI_InputInternal001",  NULL,                    &g_vgui2.inputInternal },
-	};
+	return TryFactories( version );
+}
 
-	const int total = (int)( sizeof( requests ) / sizeof( requests[0] ) );
-	int resolved = 0;
+void HostInitInterfaces( CreateInterfaceFn fsFactory, CreateInterfaceFn vgui2Factory, CreateInterfaceFn gameUIFactory )
+{
+	g_factories[0] = HostCreateInterface;
+	g_factories[1] = vgui2Factory;
+	g_factories[2] = fsFactory;
+	g_factories[3] = gameUIFactory;
+	g_factoryCount = 4;
 
-	NkLog( "InitializeVGui2Interfaces: app=\"%s\", %d factories", appName ? appName : "(null)", count );
+	CreateInterfaceFn vf = vgui2Factory;
 
-	for( int i = 0; i < total; i++ )
+	/* libvgui2's SurfaceNext wrapper is what GameUI's vgui2::surface() uses */
+	g_host.surface = (vgui2::ISurfaceNext *)vf( "VGUI_SurfaceNext001", nullptr );
+	if( !g_host.surface )
+		g_host.surface = (vgui2::ISurfaceNext *)HostSurface_GetSingleton();
+	g_host.ivgui = (vgui2::IVGui *)vf( "VGUI_ivgui006", nullptr );
+	g_host.ipanel = (vgui2::IPanel *)vf( "VGUI_Panel007", nullptr );
+	g_host.input = (vgui2::IInput *)vf( "VGUI_Input004", nullptr );
+	g_host.inputInternal = (vgui2::IInputInternal *)vf( "VGUI_InputInternal001", nullptr );
+	g_host.localize = (vgui2::ILocalize *)vf( "VGUI_Localize003", nullptr );
+	g_host.scheme = (vgui2::ISchemeManager *)vf( "VGUI_Scheme009", nullptr );
+	if( !g_host.scheme )
+		g_host.scheme = (vgui2::ISchemeManager *)vf( "VGUI_SchemeNext001", nullptr );
+	g_host.system = (vgui2::ISystem *)vf( "VGUI_System009", nullptr );
+
+	g_host.baseUI = (IBaseUI *)HostCreateInterface( "BaseUI001", nullptr );
+	g_host.engineVGui = (IEngineVGui *)HostCreateInterface( "VEngineVGui001", nullptr );
+	g_host.gameUIFuncs = (IGameUIFuncs *)HostCreateInterface( "VENGINE_GAMEUIFUNCS_VERSION001", nullptr );
+
+	g_host.gameUI = gameUIFactory ? (IGameUI *)gameUIFactory( "GameUI007", nullptr ) : nullptr;
+	if( !g_host.gameUI )
+		g_host.gameUI = (IGameUI *)TryFactories( "GameUI007" );
+	g_host.gameConsole = gameUIFactory ? (IGameConsole *)gameUIFactory( "GameConsole003", nullptr ) : nullptr;
+	if( !g_host.gameConsole )
+		g_host.gameConsole = (IGameConsole *)TryFactories( "GameConsole003" );
+
+	NkLog( "interfaces: surface=%p ivgui=%p ipanel=%p input=%p inputInternal=%p localize=%p scheme=%p system=%p gameUI=%p gameConsole=%p",
+		(void *)g_host.surface, (void *)g_host.ivgui, (void *)g_host.ipanel,
+		(void *)g_host.input, (void *)g_host.inputInternal, (void *)g_host.localize,
+		(void *)g_host.scheme, (void *)g_host.system, (void *)g_host.gameUI,
+		(void *)g_host.gameConsole );
+}
+
+void HostUpdateScreenSize( int width, int height )
+{
+	if( width <= 0 || height <= 0 )
+		return;
+	g_host.width = width;
+	g_host.height = height;
+
+	if( g_hostSurface && g_host.engfuncs && g_host.engfuncs->pfnGetScreenInfo )
 	{
-		InterfaceRequest &r = requests[i];
-		void *iface = TryFactories( factories, count, r.version );
+		goldsrc::SCREENINFO info;
+		memset( &info, 0, sizeof( info ));
+		info.iSize = sizeof( info );
+		g_host.engfuncs->pfnGetScreenInfo( &info );
+		if( info.iWidth > 0 && info.iHeight > 0 )
+			g_hostSurface->SetScreenInfo( &info );
+	}
+	if( g_hostSurface && g_host.started )
+		g_hostSurface->SetScreenBounds( 0, 0, width, height );
+	if( g_host.ipanel && g_host.rootPanel )
+	{
+		g_host.ipanel->SetSize( g_host.rootPanel, width, height );
+		if( g_host.gameUIPanel )
+			g_host.ipanel->SetSize( g_host.gameUIPanel, width, height );
+		if( g_host.clientPanel )
+			g_host.ipanel->SetSize( g_host.clientPanel, width, height );
+	}
+}
 
-		if( !iface && r.fallback )
-			iface = TryFactories( factories, count, r.fallback );
+void HostRunFrame( void )
+{
+	if( !g_host.started )
+		return;
+	if( g_host.gameUI && g_host.gameUIStarted )
+		g_host.gameUI->RunFrame();
+	if( g_host.ivgui )
+		g_host.ivgui->RunFrame();
+}
 
-		*r.slot = iface;
+void HostPaint( void )
+{
+	if( !g_host.started || !g_host.surface || !g_host.rootPanel )
+		return;
+	if( g_host.gameUI && g_host.gameUIStarted )
+		g_host.gameUI->RunFrame();
+	if( g_host.ivgui )
+		g_host.ivgui->RunFrame();
+	if( g_host.ipanel )
+		g_host.ipanel->Solve( g_host.rootPanel );
+	g_host.surface->PaintTraverse( g_host.rootPanel );
+}
 
-		if( iface )
+void HostActivateGameUI( void )
+{
+	if( !g_host.started )
+		return;
+	if( g_host.gameUI && g_host.gameUIStarted )
+		g_host.gameUI->ActivateGameUI();
+	else if( g_host.baseUI )
+		g_host.baseUI->ActivateGameUI();
+}
+
+void HostHideGameUI( void )
+{
+	if( !g_host.started )
+		return;
+	if( g_host.gameUI && g_host.gameUIStarted )
+		g_host.gameUI->HideGameUI();
+	else if( g_host.baseUI )
+		g_host.baseUI->HideGameUI();
+}
+
+int HostIsGameUIActive( void )
+{
+	if( !g_host.started )
+		return 0;
+	if( g_host.gameUI && g_host.gameUIStarted )
+		return g_host.gameUI->IsGameUIActive() ? 1 : 0;
+	return 0;
+}
+
+void HostShutdown( void )
+{
+	if( !g_host.started && !g_host.startupTried )
+		return;
+	NkLog( "HostShutdown: stopping GameUI" );
+	if( g_host.gameUI && g_host.gameUIStarted )
+	{
+		g_host.gameUI->Shutdown();
+		g_host.gameUIStarted = false;
+	}
+	if( g_host.ivgui )
+	{
+		g_host.ivgui->Stop();
+		g_host.ivgui->Shutdown();
+	}
+	g_host.started = false;
+	g_host.gameUI = nullptr;
+	g_host.gameConsole = nullptr;
+}
+
+static void HostStartupImpl( const char *clientlib, int width, int height )
+{
+	NkLogOpen();
+	if( g_host.started )
+	{
+		HostUpdateScreenSize( width, height );
+		return;
+	}
+	if( g_host.startupTried )
+		return;
+	g_host.startupTried = true;
+	g_host.width = width;
+	g_host.height = height;
+	g_host.clientlib = clientlib;
+
+	NkLog( "HostStartupImpl: clientlib=%s %dx%d", clientlib ? clientlib : "(null)", width, height );
+
+	NkPreload( "libtier0.so" );
+	NkPreload( "libvstdlib.so" );
+	NkPreload( "libvgui2.so" );
+	NkPreload( "libsteam_api.so" );
+
+	g_host.modFilesystem = LoadFromGameDir( "libfilesystem_stdio.so", true );
+	if( !g_host.modFilesystem )
+	{
+		NkLog( "HostStartupImpl: missing libfilesystem_stdio.so" );
+		return;
+	}
+	CreateInterfaceFn fsFactory = (CreateInterfaceFn)dlsym( g_host.modFilesystem, "CreateInterface" );
+	if( !fsFactory )
+	{
+		NkLog( "HostStartupImpl: filesystem has no CreateInterface" );
+		return;
+	}
+
+	g_host.modVgui2 = LoadFromGameDir( "libvgui2.so", true );
+	if( !g_host.modVgui2 )
+		return;
+	g_kvDeleteThis = ( void (*)( KeyValues * ))dlsym( g_host.modVgui2, "_ZN9KeyValues10deleteThisEv" );
+	if( !g_kvDeleteThis )
+		g_kvDeleteThis = ( void (*)( KeyValues * ))dlsym( RTLD_DEFAULT, "_ZN9KeyValues10deleteThisEv" );
+	CreateInterfaceFn vgui2Factory = (CreateInterfaceFn)dlsym( g_host.modVgui2, "CreateInterface" );
+	if( !vgui2Factory )
+	{
+		NkLog( "HostStartupImpl: libvgui2 has no CreateInterface" );
+		return;
+	}
+
+	g_host.modGameUI = LoadFromGameDir( "libGameUI.so", true );
+	if( !g_host.modGameUI )
+		return;
+	CreateInterfaceFn gameUIFactory = (CreateInterfaceFn)dlsym( g_host.modGameUI, "CreateInterface" );
+	if( !gameUIFactory )
+	{
+		NkLog( "HostStartupImpl: libGameUI has no CreateInterface" );
+		return;
+	}
+
+	g_host.modSteam = LoadFromGameDir( "libsteam_api.so", true );
+	if( g_host.modSteam )
+	{
+		typedef int (*SteamInitFn)( void );
+		SteamInitFn init = (SteamInitFn)dlsym( g_host.modSteam, "SteamAPI_Init" );
+		if( init )
 		{
-			resolved++;
-			NkLog( "InitializeVGui2Interfaces: %s = %s (%p)", r.label, r.version, iface );
-		}
-		else
-		{
-			NkLog( "InitializeVGui2Interfaces: %s = %s FALHOU", r.label, r.version );
+			int ok = init();
+			NkLog( "SteamAPI_Init() -> %d", ok );
 		}
 	}
 
-	/* locale is part of the reference startup: setlocale(LC_*, "") for
-	 * LC_ALL/LC_CTYPE/LC_MONETARY/LC_NUMERIC. Kept here so the order matches. */
-	if( resolved == total )
-		g_vgui2Ready = true;
+	/* create host surface before interface table is consumed by CVGui::Init */
+	HostSurface_GetSingleton();
+	HostInitInterfaces( fsFactory, vgui2Factory, gameUIFactory );
 
-	NkLog( "InitializeVGui2Interfaces: %d/%d interfaces", resolved, total );
-	return resolved;
+	if( !g_host.ivgui || !g_host.ipanel || !g_host.surface || !g_hostSurface )
+	{
+		NkLog( "HostStartupImpl: essential interfaces missing" );
+		return;
+	}
+
+	g_factories[0] = HostCreateInterface;
+	g_factories[1] = vgui2Factory;
+	g_factories[2] = fsFactory;
+	g_factories[3] = gameUIFactory;
+	g_factoryCount = 4;
+
+	if( !g_host.ivgui->Init( g_factories, g_factoryCount ))
+		NkLog( "HostStartupImpl: IVGui::Init returned false" );
+
+	g_host.rootPanel = HostCreateRootPanel( "RootPanel" );
+	g_host.gameUIPanel = HostCreateRootPanel( "GameUIPanel" );
+	g_host.clientPanel = HostCreateRootPanel( "ClientPanel" );
+
+	g_host.ipanel->SetParent( g_host.gameUIPanel, g_host.rootPanel );
+	g_host.ipanel->SetParent( g_host.clientPanel, g_host.rootPanel );
+	g_host.ipanel->SetVisible( g_host.rootPanel, true );
+	g_host.ipanel->SetVisible( g_host.gameUIPanel, true );
+	g_host.ipanel->SetVisible( g_host.clientPanel, true );
+	g_host.ipanel->SetSize( g_host.rootPanel, width, height );
+	g_host.ipanel->SetSize( g_host.gameUIPanel, width, height );
+	g_host.ipanel->SetSize( g_host.clientPanel, width, height );
+
+	g_hostSurface->Init( g_host.rootPanel );
+	g_hostSurface->SetLanguage( "english" );
+	g_hostSurface->CalculateMouseVisible();
+
+	g_host.ivgui->Start();
+	g_host.ivgui->SetSleep( false );
+
+	if( g_host.gameUI )
+	{
+		g_host.gameUI->Initialize( g_factories, g_factoryCount );
+		if( g_host.engfuncs )
+		{
+			g_host.gameUI->Start( g_host.engfuncs, 0, nullptr );
+			g_host.gameUIStarted = true;
+		}
+	}
+
+	g_host.gameConsole = gameUIFactory ? (IGameConsole *)gameUIFactory( "GameConsole003", nullptr ) : nullptr;
+	if( g_host.gameConsole && g_host.engfuncs )
+	{
+		g_host.gameConsole->Initialize();
+		g_host.gameConsoleInitialized = true;
+	}
+
+	g_host.started = true;
+	HostUpdateScreenSize( width, height );
+
+	if( g_host.gameUIStarted )
+		HostActivateGameUI();
+
+	NkLog( "HostStartupImpl: started ok (gameUI=%p gameConsole=%p)",
+		(void *)g_host.gameUI, (void *)g_host.gameConsole );
 }
 
-void VGui2GlueShutdown( void )
+void HostStartupLibrary( const char *clientlib, int width, int height, void *engfuncs )
 {
-	if( !g_vgui2Ready )
-		return;
-
-	/* Reference order (VGui2_Shutdown @ 0x698b8): ivgui->Shutdown() first, then
-	 * the module is unloaded by the loader (Sys_UnloadModule). */
-	if( g_vgui2.ivgui )
-		IVGui::Shutdown( g_vgui2.ivgui );
-
-	g_vgui2 = VGui2Interfaces();
-	g_vgui2Ready = false;
+	g_host.engfuncs = (goldsrc::cl_enginefunc_t *)engfuncs;
+	HostStartupImpl( clientlib, width, height );
 }
 
-void VGui2GluePaint( void )
+void HostSetDrawApi( int version, vgui_support_interface_t *out, const vgui_support_api_t *engfuncs )
 {
-	if( !g_vgui2Ready || !g_vgui2.surface )
-		return;
-
-	int w = 0, h = 0;
-	ISurface::GetScreenSize( g_vgui2.surface, w, h );
-
-	/* Reference: App::paint(0,0,w,h) at App vtable +0x38, which runs the app's
-	 * frame and paints the panel tree. Equivalent here until vgui::App exists. */
-	ISurface::RunFrame( g_vgui2.surface );
-
-	if( g_vgui2.ivgui )
-		IVGui::RunFrame( g_vgui2.ivgui );
-
-	VPANEL embedded = ISurface::GetEmbeddedPanel( g_vgui2.surface );
-	if( g_vgui2.panel && embedded )
-		IPanel::PaintTraverse( g_vgui2.panel, embedded, true, true );
+	(void)version;
+	if( engfuncs )
+	{
+		g_host.drawApi = *engfuncs;
+		g_host.haveDrawApi = true;
+	}
+	if( out )
+	{
+		out->Startup = []( int w, int h ) { HostStartupImpl( nullptr, w, h ); };
+		out->Shutdown = []() { HostShutdown(); };
+		out->GetPanel = []() -> void * { return (void *)(uintptr_t)g_host.rootPanel; };
+		out->Paint = []() { HostPaint(); };
+		out->Mouse = []( enum VGUI_MouseAction action, int code ) { HostMouse( (int)action, code ); };
+		out->Key = []( enum VGUI_KeyAction action, enum VGUI_KeyCode code ) { HostKey( (int)action, (int)code ); };
+		out->MouseMove = []( int x, int y ) { HostMouseMove( x, y ); };
+		out->TextInput = []( const char *text ) { HostTextInput( text ); };
+	}
 }

@@ -377,6 +377,8 @@ jobs:
           sed -i 's/applicationId = "su.xash.cs16client"/applicationId = "su.xash.cs16client.freshstrike"/' \
             "$RUNNER_TEMP/cs16/android/app/build.gradle"
           grep -n 'applicationId' "$RUNNER_TEMP/cs16/android/app/build.gradle"
+          python3 tools/ci/patch_cs16_assets.py \
+            "$RUNNER_TEMP/cs16/android/app/build.gradle"
           # Same ABI wiring as the engine job: write the list into defaultConfig
           # instead of using the single-ABI injected property.
           python3 tools/ci/patch_android_abis.py game \
@@ -405,14 +407,16 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ncl/NextClient"
           git -C "$RUNNER_TEMP/ncl/NextClient" init -q
           git -C "$RUNNER_TEMP/ncl/NextClient" remote add origin https://github.com/CS-NextClient/NextClient.git
+          git -C "$RUNNER_TEMP/ncl/NextClient" lfs install --local
           git -C "$RUNNER_TEMP/ncl/NextClient" sparse-checkout init --cone
           git -C "$RUNNER_TEMP/ncl/NextClient" sparse-checkout set \
             nextclient/gameui nextclient/packages nextclient/goldsrc_abi \
             nextclient/client_mini nextclient/engine_mini nextclient/launcher/include \
-            dep/nitro_utils dep/stb
+            assets/cstrike assets/platform dep/nitro_utils dep/stb
           git -C "$RUNNER_TEMP/ncl/NextClient" fetch -q --depth 1 --filter=blob:none \
             https://github.com/CS-NextClient/NextClient.git "$NEXTCLIENT_SHA"
           git -C "$RUNNER_TEMP/ncl/NextClient" checkout -q FETCH_HEAD
+          git -C "$RUNNER_TEMP/ncl/NextClient" lfs pull
           mkdir -p "$RUNNER_TEMP/ncl/sdk" "$RUNNER_TEMP/ncl/taocpp-json" "$RUNNER_TEMP/ncl/PEGTL" "$RUNNER_TEMP/ncl/concurrencpp"
           fetch_pin https://github.com/CS-NextClient/ncl-hl1-source-sdk.git "$RUNNER_TEMP/ncl/sdk" "$NCL_SDK_SHA"
           fetch_pin https://github.com/taocpp/json.git "$RUNNER_TEMP/ncl/taocpp-json" "$TAOCPP_JSON_SHA"
@@ -439,8 +443,26 @@ jobs:
             "$strip" --strip-unneeded "$RUNNER_TEMP/cs16/android/app/src/main/jniLibs/$abi/"*.so
           done
 
+      - name: stage nextclient assets for the cs16 apk
+        run: |
+          set -euo pipefail
+          assets="$RUNNER_TEMP/cs16-nextclient-assets"
+          rm -rf "$assets"
+          mkdir -p "$assets/platform"
+          cp -a "$RUNNER_TEMP/ncl/NextClient/assets/cstrike/." "$assets/"
+          cp -a "$RUNNER_TEMP/ncl/NextClient/assets/platform/." "$assets/platform/"
+          # Leftovers the upstream tree keeps around; not meant for players.
+          find "$assets" \( -name '*.bak_*' -o -name '*.res.i' \) -delete
+          # APK AssetManager lookups are case-sensitive while the engine and
+          # GameUI mix Resource/ and resource/ (and Servers/servers/).
+          [ -d "$assets/resource" ] && cp -a "$assets/resource" "$assets/Resource"
+          [ -d "$assets/platform/servers" ] && cp -a "$assets/platform/servers" "$assets/platform/Servers"
+          echo "nextclient assets: $(find "$assets" -type f | wc -l) files"
+
       - name: build apk
         working-directory: ${{ runner.temp }}/cs16/android
+        env:
+          CS16_NEXTCLIENT_ASSETS: ${{ runner.temp }}/cs16-nextclient-assets
         run: |
           chmod +x gradlew
           # Same Maven Central 429 protection (mirror init script + retries) as
@@ -495,6 +517,8 @@ jobs:
             reqs="$reqs --require lib/${abi}/libvgui2_support.so --require lib/${abi}/libtier0.so --require lib/${abi}/libvstdlib.so"
             reqs="$reqs --require lib/${abi}/libGameUI.so --require lib/${abi}/libvgui2.so --require lib/${abi}/libsteam_api.so"
           done
+          reqs="$reqs --require assets/resource/nextclient_english.txt --require assets/Resource/nextclient_english.txt"
+          reqs="$reqs --require assets/platform/defaults/MasterServer.vdf --require assets/gfx/vgui2/800corner1.tga"
           python3 tools/ci/apk_manifest.py "$apk" $reqs
 
       - uses: actions/upload-artifact@v4

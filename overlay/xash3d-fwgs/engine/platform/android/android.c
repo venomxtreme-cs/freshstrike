@@ -12,6 +12,15 @@ but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 */
+
+/*
+ * NextClient overlay delta (docs/ENGINE_PATCHES.md):
+ *   - adds the optional app-shell JNI hooks (presencePost / restartGame)
+ *   - derives XASH3D_GAMELIBDIR from the loaded libxash.so directory when the
+ *     launcher did not provide one, so the typed GameUI host can dlopen
+ *     libGameUI.so, libvgui2.so and the other game libraries next to libxash
+ */
+
 #include "platform/platform.h"
 #include "input.h"
 #include "client.h"
@@ -19,6 +28,9 @@ GNU General Public License for more details.
 #include "errno.h"
 #include <pthread.h>
 #include <sys/prctl.h>
+#include <dlfcn.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include <android/log.h>
 #include <jni.h>
@@ -40,8 +52,36 @@ struct jnimethods_s
 	jmethodID restartGame;
 } jni;
 
+static void Android_SetupGameLibDir( void )
+{
+	const char *cur = getenv( "XASH3D_GAMELIBDIR" );
+
+	if( cur && *cur )
+		return;
+
+	Dl_info info;
+	if( dladdr((void *)Android_SetupGameLibDir, &info ) && info.dli_fname )
+	{
+		const char *slash = strrchr( info.dli_fname, '/' );
+
+		if( slash && slash != info.dli_fname )
+		{
+			char dir[1024];
+			size_t len = (size_t)( slash - info.dli_fname );
+
+			if( len < sizeof( dir ))
+			{
+				memcpy( dir, info.dli_fname, len );
+				dir[len] = '\0';
+				setenv( "XASH3D_GAMELIBDIR", dir, 1 );
+			}
+		}
+	}
+}
+
 void Android_Init( void )
 {
+	Android_SetupGameLibDir();
 	memset( &jni, 0, sizeof( jni ));
 
 #if XASH_SDL
