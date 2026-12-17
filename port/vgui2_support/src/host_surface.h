@@ -19,6 +19,10 @@ public:
 	void SetScreenBounds( int x, int y, int wide, int tall );
 	void SetScreenInfo( const goldsrc::SCREENINFO *info );
 
+	/* diagnostics used by HostPaint (rate-limited) */
+	void LogPaintDiag( int paintCall );
+	void DumpPanelTree( int maxDepth );
+
 	/* ISurface / ISurfaceNext */
 	void Shutdown() override;
 	void RunFrame() override;
@@ -150,6 +154,19 @@ private:
 	void InternalSchemeSettingsTraverse( vgui2::VPANEL panel, bool force );
 	void InternalThinkTraverse( vgui2::VPANEL panel );
 	void InternalSolveTraverse( vgui2::VPANEL panel );
+	void LogPanelNode( vgui2::VPANEL panel, int depth, int &budget );
+
+	struct FontRecord
+	{
+		char name[64];
+		int tall;
+		int weight;
+		int flags;
+		bool hasGlyph;
+	};
+
+	int FontTallFor( vgui2::HFont font ) const;
+	int CharWidthFor( vgui2::HFont font, int ch ) const;
 
 	vgui2::VPANEL _embeddedPanel;
 	std::vector<PaintState> _paintStack;
@@ -174,6 +191,30 @@ private:
 	std::vector<vgui2::VPANEL> _popupList;
 	char _language[64];
 	float _alphaMul;
+
+	std::vector<FontRecord> _fonts;
+	vgui2::HFont _nextFont;
+	bool _panelTreeDumped;
+	int _paintCalls;
+	int _paintTraverseCalls;
+	int _filledRectDraws;
+	int _filledRectSkips;
+	int _texturedRectDraws;
+	int _texturedRectSkips;
+	int _textDrawCalls;
+	int _textCallbackMissing;
+	int _texFileAttempts;
+	int _texFileOk;
+	int _texFileFail;
+	int _texFileLogCount;
+	int _texRgbaUploads;
+	int _texRgbaLogCount;
+	int _fontCreateCount;
+	int _glyphSetLogCount;
+	int _customFontLogCount;
+	int _loggedScreenW;
+	int _loggedScreenH;
+	int _loggedCharH;
 };
 
 #endif /* FRESHSTRIKE_HOST_SURFACE_H */

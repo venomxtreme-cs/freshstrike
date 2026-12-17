@@ -231,8 +231,11 @@ void HostRunFrame( void )
 
 void HostPaint( void )
 {
+	static int s_paintCalls = 0;
+
 	if( !g_host.started || !g_host.surface || !g_host.rootPanel )
 		return;
+	s_paintCalls++;
 	if( g_host.gameUI && g_host.gameUIStarted )
 		g_host.gameUI->RunFrame();
 	if( g_host.ivgui )
@@ -240,6 +243,8 @@ void HostPaint( void )
 	if( g_host.ipanel )
 		g_host.ipanel->Solve( g_host.rootPanel );
 	g_host.surface->PaintTraverse( g_host.rootPanel );
+	if( g_hostSurface )
+		g_hostSurface->LogPaintDiag( s_paintCalls );
 }
 
 void HostActivateGameUI( void )
