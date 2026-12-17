@@ -80,22 +80,45 @@ static void *LoadAlreadyLoaded( const char *soname, bool global )
 	return h;
 }
 
+static const char *GetEngineLibDir( void )
+{
+	const char *dir = getenv( "XASH3D_ENGINELIBDIR" );
+	return ( dir && *dir ) ? dir : nullptr;
+}
+
+static void *LoadFromDir( const char *label, const char *dir, const char *soname, int flags )
+{
+	char path[1024];
+	snprintf( path, sizeof( path ), "%s/%s", dir, soname );
+	void *h = dlopen( path, flags );
+	if( h )
+		NkLog( "dlopen ok (%s): %s", label, path );
+	else
+		NkLog( "dlopen failed (%s): %s: %s", label, path, dlerror() );
+	return h;
+}
+
 static void *LoadFromGameDir( const char *soname, bool global )
 {
+	const char *enginedir = GetEngineLibDir();
 	const char *dir = getenv( "XASH3D_GAMELIBDIR" );
-	char path[1024];
 	int flags = RTLD_NOW | ( global ? RTLD_GLOBAL : RTLD_LOCAL );
+
+	/* The engine APK carries its own copies of the NextClient runtime and
+	 * filesystem_stdio; prefer them over the launcher/game APK so the engine
+	 * never depends on the CS16 client shipping a particular library. */
+	if( enginedir && ( !dir || strcmp( enginedir, dir ) != 0 ))
+	{
+		void *h = LoadFromDir( "engine libdir", enginedir, soname, flags );
+		if( h )
+			return h;
+	}
 
 	if( dir && *dir )
 	{
-		snprintf( path, sizeof( path ), "%s/%s", dir, soname );
-		void *h = dlopen( path, flags );
+		void *h = LoadFromDir( "game libdir", dir, soname, flags );
 		if( h )
-		{
-			NkLog( "dlopen ok: %s", path );
 			return h;
-		}
-		NkLog( "dlopen failed: %s: %s", path, dlerror() );
 	}
 	else
 	{
@@ -116,20 +139,23 @@ static void *LoadFromGameDir( const char *soname, bool global )
 
 static void *NkPreload( const char *soname )
 {
+	const char *enginedir = GetEngineLibDir();
 	const char *dir = getenv( "XASH3D_GAMELIBDIR" );
+	int flags = RTLD_NOW | RTLD_GLOBAL;
+
+	if( enginedir && ( !dir || strcmp( enginedir, dir ) != 0 ))
+	{
+		void *h = LoadFromDir( "preload engine libdir", enginedir, soname, flags );
+		if( h )
+			return h;
+	}
+
 	if( !dir || !*dir )
 	{
 		NkLog( "preload skipped: XASH3D_GAMELIBDIR empty (%s)", soname );
 		return nullptr;
 	}
-	char path[1024];
-	snprintf( path, sizeof( path ), "%s/%s", dir, soname );
-	void *h = dlopen( path, RTLD_NOW | RTLD_GLOBAL );
-	if( h )
-		NkLog( "preload ok: %s", path );
-	else
-		NkLog( "preload failed: %s: %s", path, dlerror() );
-	return h;
+	return LoadFromDir( "preload game libdir", dir, soname, flags );
 }
 
 typedef int (*Tier0SpewOutputFn)( int type, const char *msg );
@@ -371,6 +397,7 @@ static void HostStartupImpl( const char *clientlib, int width, int height )
 	NkLog( "HostStartupImpl: clientlib=%s %dx%d engfuncs=%p", clientlib ? clientlib : "(null)", width, height,
 		(void *)g_host.engfuncs );
 	NkLog( "HostStartupImpl: XASH3D_GAMELIBDIR=%s", getenv( "XASH3D_GAMELIBDIR" ) ? getenv( "XASH3D_GAMELIBDIR" ) : "(unset)" );
+	NkLog( "HostStartupImpl: XASH3D_ENGINELIBDIR=%s", getenv( "XASH3D_ENGINELIBDIR" ) ? getenv( "XASH3D_ENGINELIBDIR" ) : "(unset)" );
 	NkLog( "HostStartupImpl: haveDrawApi=%d", g_host.haveDrawApi ? 1 : 0 );
 
 	// Stock vgui2_support calls g_api->DrawInit() before creating panels.

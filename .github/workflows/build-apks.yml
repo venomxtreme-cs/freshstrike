@@ -310,7 +310,7 @@ jobs:
           apk=$(ls "$RUNNER_TEMP"/artifacts/*.apk | head -1)
           reqs=""
           for abi in ${ABI}; do
-            reqs="$reqs --require lib/${abi}/libvgui2_support.so --require lib/${abi}/libtier0.so --require lib/${abi}/libvstdlib.so --require lib/${abi}/libxash.so"
+            reqs="$reqs --require lib/${abi}/libvgui2_support.so --require lib/${abi}/libtier0.so --require lib/${abi}/libvstdlib.so --require lib/${abi}/libxash.so --require lib/${abi}/libfilesystem_stdio.so"
             reqs="$reqs --require lib/${abi}/libGameUI.so --require lib/${abi}/libvgui2.so --require lib/${abi}/libsteam_api.so"
           done
           python3 tools/ci/apk_manifest.py "$apk" $reqs
@@ -507,17 +507,45 @@ jobs:
           assets="$RUNNER_TEMP/cs16/android/app/src/main/assets"
           rm -rf "$assets"
           mkdir -p "$assets/platform"
-          # Host-authored minimal resources (GameMenu.res) so GameUI starts even
-          # when the game data directory has no base CS resource tree yet.
+          # Stock Counter-Strike/Valve UI resources (pinned tonitaga/cstrike
+          # commit db0613b) layered below NextClient's modified assets, so
+          # GameMenu/DialogServerBrowser/Options/LoadingDialog layouts,
+          # backgrounds, icons and English localization resolve from APK assets.
           cp -a port/gameui/fallback_assets/. "$assets/"
           cp -a "$RUNNER_TEMP/ncl/NextClient/assets/cstrike/." "$assets/"
           cp -a "$RUNNER_TEMP/ncl/NextClient/assets/platform/." "$assets/platform/"
           # Leftovers the upstream tree keeps around; not meant for players.
           find "$assets" \( -name '*.bak_*' -o -name '*.res.i' \) -delete
+          # Platform resources (vgui/platform English strings + icons) live in
+          # platform/resource in the stock tree but the host looks under
+          # resource/; merge without overriding game/NextClient overrides.
+          if [ -d "$assets/platform/resource" ]; then
+            mkdir -p "$assets/resource"
+            cp -an "$assets/platform/resource/." "$assets/resource/"
+          fi
           # APK AssetManager lookups are case-sensitive while the engine and
-          # GameUI mix Resource/ and resource/ (and Servers/servers/).
-          [ -d "$assets/resource" ] && cp -a "$assets/resource" "$assets/Resource"
-          [ -d "$assets/platform/servers" ] && cp -a "$assets/platform/servers" "$assets/platform/Servers"
+          # GameUI mix Resource/ and resource/, Servers/ and servers/. Mirror
+          # the fully merged trees into every spelling the code asks for.
+          [ -d "$assets/platform/servers" ] || { echo "missing staged servers resources"; exit 1; }
+          rm -rf "$assets/servers" "$assets/Servers" "$assets/platform/Servers"
+          cp -a "$assets/platform/servers" "$assets/servers"
+          cp -a "$assets/servers" "$assets/Servers"
+          cp -a "$assets/platform/servers" "$assets/platform/Servers"
+          [ -d "$assets/resource" ] || { echo "missing staged resource tree"; exit 1; }
+          rm -rf "$assets/Resource"
+          cp -a "$assets/resource" "$assets/Resource"
+          for req in \
+            Resource/GameMenu.res resource/GameMenu.res \
+            Resource/BackgroundLayout.txt resource/background/800_1_a_loading.tga \
+            resource/schemes/TrackerScheme_ClassicPlus.res \
+            resource/ClientScheme.res resource/gameui_english.txt \
+            resource/valve_english.txt resource/vgui_english.txt resource/platform_english.txt \
+            servers/DialogServerBrowser.res Servers/DialogServerBrowser.res \
+            servers/InternetGamesPage.res servers/InternetGamesPage_Filters.res \
+            servers/DialogAddServer.res servers/serverbrowser_english.txt \
+            platform/servers/DialogServerBrowser.res platform/Servers/DialogServerBrowser.res; do
+            [ -f "$assets/$req" ] || { echo "missing staged asset: $req"; find "$assets" -name "$(basename "$req")" | head -5; exit 1; }
+          done
           echo "nextclient assets: $(find "$assets" -type f | wc -l) files"
 
       - name: build apk
@@ -579,7 +607,10 @@ jobs:
           reqs="$reqs --require assets/resource/nextclient_english.txt --require assets/Resource/nextclient_english.txt"
           reqs="$reqs --require assets/resource/nextclient_fallback_english.txt --require assets/Resource/nextclient_fallback_english.txt"
           reqs="$reqs --require assets/platform/defaults/MasterServer.vdf --require assets/gfx/vgui2/800corner1.tga"
-          reqs="$reqs --require assets/Resource/GameMenu.res"
+          reqs="$reqs --require assets/Resource/GameMenu.res --require assets/resource/BackgroundLayout.txt"
+          reqs="$reqs --require assets/servers/DialogServerBrowser.res --require assets/Servers/DialogServerBrowser.res"
+          reqs="$reqs --require assets/Resource/gameui_english.txt --require assets/resource/platform_english.txt"
+          reqs="$reqs --require assets/Resource/schemes/TrackerScheme_ClassicPlus.res"
           python3 tools/ci/apk_manifest.py "$apk" $reqs
 
       - uses: actions/upload-artifact@v4

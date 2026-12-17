@@ -312,6 +312,13 @@ public class XashActivity extends SDLActivity {
 		String gamelibdir = getIntent().getStringExtra("gamelibdir");
 		if (gamelibdir != null) nativeSetenv("XASH3D_GAMELIBDIR", gamelibdir);
 
+		// Engine APK's own native library directory. It carries the engine's
+		// filesystem/VGUI host libraries and our NextClient runtime copies, so
+		// resolve those from here before looking in the launcher (game) APK.
+		String enginelibdir = getApplicationInfo().nativeLibraryDir;
+		if (enginelibdir != null) nativeSetenv("XASH3D_ENGINELIBDIR", enginelibdir);
+
+
 		String rodir = System.getenv("XASH3D_RODIR");
 		if (rodir == null) {
 			// FIXME: we are using rodir as a supplier for downloaded game libraries

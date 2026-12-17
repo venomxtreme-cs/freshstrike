@@ -336,6 +336,26 @@ CScheme::CScheme()
 }
 
 // first scheme loaded becomes the default scheme, and all subsequent loaded scheme are derivitives of that
+static bool KeyValuesHasSchemeData(KeyValues* pData)
+{
+    if (!pData)
+        return false;
+
+    KeyValues* pColors = pData->FindKey("Colors");
+    KeyValues* pBaseSettings = pData->FindKey("BaseSettings");
+    KeyValues* pFonts = pData->FindKey("Fonts");
+    if (!pColors || !pBaseSettings || !pFonts)
+        return false;
+
+    for (KeyValues* kv = pFonts->GetFirstSubKey(); kv; kv = kv->GetNextKey())
+    {
+        if (kv->GetFirstSubKey())
+            return true;
+    }
+
+    return false;
+}
+
 HScheme CSchemeManager::LoadSchemeFromFileEx(VPANEL sizingPanel, const char* fileName, const char* tag)
 {
     // Look to see if we've already got this scheme...
@@ -370,8 +390,9 @@ HScheme CSchemeManager::LoadSchemeFromFileEx(VPANEL sizingPanel, const char* fil
         }
     }
 
-    if (!result)
+    if (!result || !KeyValuesHasSchemeData(data))
     {
+        Msg("scheme-debug: '%s' unusable scheme data (loaded=%d)\n", fileName ? fileName : "(null)", result ? 1 : 0);
         data->deleteThis();
         return 0;
     }
@@ -976,16 +997,18 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
 
     // Try to open compiled file
     bool bNeedRecompile = false;
+    bool compiledCacheValid = false;
     KeyValues* compiled = new KeyValues("Scheme");
 
     bool compiledLoaded = compiled->LoadFromFile(g_pFullFileSystem, fileNameComp, pathID);
-    Msg("scheme-debug: compiled '%s' load=%d\n", fileNameComp, compiledLoaded ? 1 : 0);
+    bool compiledHasData = compiledLoaded && KeyValuesHasSchemeData(compiled);
+    Msg("scheme-debug: compiled '%s' load=%d data=%d\n", fileNameComp, compiledLoaded ? 1 : 0, compiledHasData ? 1 : 0);
     if (compiledLoaded)
     {
         // Check modification date and version
         int modDate = compiled->GetInt("OrigModDate");
         int version = compiled->GetInt("PreprocessorVersion", 0);
-        if (origModDate == 0 || modDate == 0 || origModDate != modDate || version != SCHEME_VERSION)
+        if (!compiledHasData || origModDate == 0 || modDate == 0 || origModDate != modDate || version != SCHEME_VERSION)
         {
             bNeedRecompile = true;
         }
@@ -1015,6 +1038,8 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
         // Failed to open
         bNeedRecompile = true;
     }
+    if (!bNeedRecompile)
+        compiledCacheValid = true;
     compiled->deleteThis();
 
     if (bNeedRecompile)
@@ -1037,7 +1062,7 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
             Msg("scheme-debug: raw '%s' null load=%d\n", fileName, loaded ? 1 : 0);
         }
 
-        if (loaded)
+        if (loaded && KeyValuesHasSchemeData(orig))
         {
             // Set modification date and version
             orig->SetInt("OrigModDate", origModDate);
@@ -1065,6 +1090,7 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
             g_pFullFileSystem->CreateDirHierarchy(dir, pathID);
             bool saved = orig->SaveToFile(g_pFullFileSystem, fileNameComp, pathID);
             Msg("scheme-debug: SaveToFile '%s' -> %d\n", fileNameComp, saved ? 1 : 0);
+            compiledCacheValid = saved && KeyValuesHasSchemeData(orig);
         }
         else
         {
@@ -1074,9 +1100,13 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
         }
     }
 
-    // Load compiled file
-    HScheme scheme = LoadSchemeFromFile(fileNameComp, tag);
-    Msg("scheme-debug: compiled scheme handle=%lu\n", (unsigned long)scheme);
+    // Load compiled file only when it is known to contain a usable scheme.
+    HScheme scheme = NULL_HANDLE;
+    if (compiledCacheValid)
+    {
+        scheme = LoadSchemeFromFile(fileNameComp, tag);
+        Msg("scheme-debug: compiled scheme handle=%lu\n", (unsigned long)scheme);
+    }
 
     if (!scheme)
     {
@@ -1266,10 +1296,44 @@ char const* CScheme::GetFontName(const HFont& font)
 //-----------------------------------------------------------------------------
 // Purpose: returns a pointer to an existing font, tall=0 means use default
 //-----------------------------------------------------------------------------
+static const char* ResolveMissingSchemeFont(const char* fontName)
+{
+    // NextClient's public theme schemes ship a trimmed font list but its UI
+    // still asks for these stock/Tracker aliases. Map them onto fonts that
+    // exist in every tracker scheme before falling back to Default.
+    static const struct
+    {
+        const char* alias;
+        const char* target;
+    } s_map[] = {
+        { "TitleFont", "MenuLarge" },
+        { "MainMenuFont", "MenuLarge" },
+        { "GameUIButtons", "MenuLarge" },
+        { "ListSmall", "DefaultSmall" },
+        { "Title", "DefaultLarge" },
+        { "DefaultSmallBold", "DefaultSmall" },
+    };
+
+    for (size_t i = 0; i < sizeof(s_map) / sizeof(s_map[0]); i++)
+    {
+        if (!stricmp(fontName, s_map[i].alias))
+            return s_map[i].target;
+    }
+    return nullptr;
+}
+
 HFont CScheme::GetFont(const char* fontName, bool proportional)
 {
     const char* munged = GetMungedFontName(fontName, tag, proportional);
     HFont result = FindFontInAliasList(munged);
+    if (!result && fontName)
+    {
+        const char* alias = ResolveMissingSchemeFont(fontName);
+        if (alias)
+            result = FindFontInAliasList(GetMungedFontName(alias, tag, proportional));
+        if (!result && stricmp(fontName, "Default") != 0)
+            result = FindFontInAliasList(GetMungedFontName("Default", tag, proportional));
+    }
     static int s_getFontLogs = 0;
     if (s_getFontLogs < 24)
     {

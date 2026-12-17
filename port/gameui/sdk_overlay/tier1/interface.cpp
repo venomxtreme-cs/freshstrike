@@ -94,13 +94,16 @@ void *GetModuleHandleA(const char *name)
 		return nullptr;
 	}
 
-	const char *dir = getenv("XASH3D_GAMELIBDIR");
-	if (dir && *dir)
+	const char *dirs[2] = { getenv("XASH3D_ENGINELIBDIR"), getenv("XASH3D_GAMELIBDIR") };
+	for (int i = 0; i < 2; ++i)
 	{
-		char path[1024];
-		snprintf(path, sizeof(path), "%s/%s", dir, name);
-		if ((handle = dlopen(path, RTLD_NOW | RTLD_GLOBAL)) != nullptr)
-			return handle;
+		if (dirs[i] && *dirs[i])
+		{
+			char path[1024];
+			snprintf(path, sizeof(path), "%s/%s", dirs[i], name);
+			if ((handle = dlopen(path, RTLD_NOW | RTLD_GLOBAL)) != nullptr)
+				return handle;
+		}
 	}
 
 	if ((handle = dlopen(name, RTLD_NOW | RTLD_GLOBAL)) == nullptr)
@@ -233,7 +236,9 @@ CreateInterfaceFn Sys_GetFactory(const char *pModuleName)
         void *sym = dlsym(RTLD_DEFAULT, "Vgui2_NextEngineMiniFactory");
         if (!sym)
         {
-            const char *dir = getenv("XASH3D_GAMELIBDIR");
+            const char *dir = getenv("XASH3D_ENGINELIBDIR");
+            if (!dir || !*dir)
+                dir = getenv("XASH3D_GAMELIBDIR");
             if (dir && *dir)
             {
                 char path[1024];

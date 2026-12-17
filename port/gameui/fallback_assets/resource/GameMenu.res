@@ -1,55 +1,49 @@
-// Minimal main/pause menu shipped with the launcher APK.
-//
-// NextClient's public asset tree only carries the resources NextClient adds on
-// top of a retail Counter-Strike 1.6 install; stock GameMenu.res lives in the
-// game data directory.  When that directory is missing or incomplete GameUI's
-// CBasePanel::CreateGameMenu() calls Error() and the app cannot start at all.
-// This hand-written fallback provides the stock command set so the menu still
-// appears; a real GameMenu.res in the game data directory overrides it when
-// the engine's search path resolves that copy first.
 "GameMenu"
 {
-	"FindServers"
+	"1"
 	{
-		"label"		"Find Servers"
-		"command"	"OpenServerBrowser"
-		"name"		"FindServers"
+		"label" "#GameUI_GameMenu_ResumeGame"
+		"command" "ResumeGame"
+		"OnlyInGame" "1"
 	}
-	"NewGame"
+	"2"
 	{
-		"label"		"New Game"
-		"command"	"OpenCreateMultiplayerGameDialog"
-		"name"		"NewGame"
+		"label" "#GameUI_GameMenu_Disconnect"
+		"command" "Disconnect"
+		"OnlyInGame" "1"
+		"notsingle" "1"
 	}
-	"ResumeGame"
+	"4"
 	{
-		"label"		"Resume Game"
-		"command"	"ResumeGame"
-		"name"		"ResumeGame"
-		"OnlyInGame"	"1"
-		"InGameOrder"	"1"
+		"label" "#GameUI_GameMenu_PlayerList"
+		"command" "OpenPlayerListDialog"
+		"OnlyInGame" "1"
+		"notsingle" "1"
 	}
-	"Disconnect"
+	"8"
 	{
-		"label"		"Disconnect"
-		"command"	"Disconnect"
-		"name"		"Disconnect"
-		"OnlyInGame"	"1"
-		"notsingle"	"1"
-		"InGameOrder"	"2"
+		"label" ""
+		"command" ""
+		"OnlyInGame" "1"
 	}
-	"Options"
+	"9"
 	{
-		"label"		"Options"
-		"command"	"OpenOptionsDialog"
-		"name"		"Options"
-		"InGameOrder"	"3"
+		"label" "#GameUI_GameMenu_NewGame"
+		"command" "OpenCreateMultiplayerGameDialog"
 	}
-	"Quit"
+	"10"
 	{
-		"label"		"Quit"
-		"command"	"Quit"
-		"name"		"Quit"
-		"InGameOrder"	"4"
+		"label" "#GameUI_GameMenu_FindServers"
+		"command" "OpenServerBrowser"
+	}
+	"11"
+	{
+		"label" "#GameUI_GameMenu_Options"
+		"command" "OpenOptionsDialog"
+	}
+	"12"
+	{
+		"label" "#GameUI_GameMenu_Quit"
+		"command" "Quit"
 	}
 }

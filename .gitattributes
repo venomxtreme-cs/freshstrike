@@ -10,3 +10,12 @@
 *.a binary
 *.png binary
 *.jpg binary
+*.tga binary
+*.ttf binary
+*.wav binary
+*.mmdb binary
+*.db binary
+
+# Stock/NextClient resource assets are byte-exact inputs (UTF-16LE
+# localization files, ASCII .res/.txt layouts and icons).
+port/gameui/fallback_assets/** binary
