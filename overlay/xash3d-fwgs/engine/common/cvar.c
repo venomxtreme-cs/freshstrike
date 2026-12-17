@@ -228,13 +228,14 @@ static const char *Cvar_ValidateString( convar_t *var, const char *value )
 		if( COM_StringEmpty( szNew ) ) Q_strncpy( szNew, "empty", sizeof( szNew ));
 	}
 
+	// remove any extra whitespace
 	if( FBitSet( var->flags, FCVAR_NOEXTRAWHITESPACE ))
 	{
 		char	*szVal = szNew;
 		int	len = 0;
 
-		// step through the string, only copying back in characters that are printable
-		while( *pszValue && len < MAX_STRING )
+		// keep room for the terminating NUL inside szNew
+		while( *pszValue && len < MAX_STRING - 1 )
 		{
 			if( *pszValue == ' ' )
 			{

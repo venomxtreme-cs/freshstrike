@@ -26,6 +26,7 @@ GNU General Public License for more details.
  */
 
 #include "build.h"
+#include <stdint.h>
 #include <stdarg.h>  // va_args
 #if !XASH_WIN32
 #include <unistd.h> // fork
@@ -37,6 +38,7 @@ GNU General Public License for more details.
 #include <emscripten/emscripten.h>
 #endif
 #include "common.h"
+#include "filesystem.h"
 #include "config_save.h"
 #include "base_cmd.h"
 #include "client.h"
@@ -54,6 +56,30 @@ GNU General Public License for more details.
 
 host_parm_t host;	// host parms
 static jmp_buf return_from_main_buf;
+
+extern void Key_DebugState( const char *tag );
+
+// Temporary startup diagnostics for the engine boot crash.
+static void Host_DebugProbe( const char *tag )
+{
+	uint32_t hash = 2166136261u;
+	const byte *raw = (const byte *)&g_fsapi;
+
+	for( size_t i = 0; i < sizeof( g_fsapi ); i++ )
+	{
+		hash ^= raw[i];
+		hash *= 16777619u;
+	}
+
+	Con_Printf( "NKDBG stage[%s]: fsapi_hash=%08x FindLib=%p InitStdio=%p Gamedir=%p LoadGameInfo=%p FI=%p\n",
+		tag, hash,
+		(void *)(uintptr_t)g_fsapi.FindLibrary,
+		(void *)(uintptr_t)g_fsapi.InitStdio,
+		(void *)(uintptr_t)g_fsapi.Gamedir,
+		(void *)(uintptr_t)g_fsapi.LoadGameInfo,
+		(void *)FI );
+	Key_DebugState( tag );
+}
 
 /*
 ===============
@@ -1150,6 +1176,7 @@ static void Host_InitCommon( int argc, char **argv, const char *progname, qboole
 
 	Sys_InitLog();
 	Con_Init(); // early console running to catch all the messages
+	Host_DebugProbe( "after-Con_Init" );
 
 	XRcon_Init();
 
@@ -1165,7 +1192,9 @@ static void Host_InitCommon( int argc, char **argv, const char *progname, qboole
 	Platform_SetupSigtermHandling();
 #endif
 	Platform_Init( Host_IsDedicated( ) || developer >= DEV_EXTENDED );
+	Host_DebugProbe( "after-Platform_Init" );
 	FS_Init();
+	Host_DebugProbe( "after-FS_Init" );
 
 	// print current developer level to simplify processing users feedback
 	if( developer > 0 )
@@ -1188,6 +1217,7 @@ static void Host_InitCommon( int argc, char **argv, const char *progname, qboole
 
 	Image_Init();
 	Sound_Init();
+	Host_DebugProbe( "after-Image_Sound_Init" );
 
 #if XASH_ENGINE_TESTS
 	if( Sys_CheckParm( "-runtests" ))
@@ -1195,8 +1225,11 @@ static void Host_InitCommon( int argc, char **argv, const char *progname, qboole
 #endif
 
 	FS_LoadGameInfo();
+	Host_DebugProbe( "after-FS_LoadGameInfo" );
 	Host_CheckGameLibraries();
+	Host_DebugProbe( "after-Host_CheckGameLibraries" );
 	Cvar_PostFSInit();
+	Host_DebugProbe( "after-Cvar_PostFSInit" );
 
 	Image_CheckPaletteQ1 ();
 
@@ -1205,10 +1238,13 @@ static void Host_InitCommon( int argc, char **argv, const char *progname, qboole
 		Sys_Error( "%s: couldn't load gfx.wad\n", __func__ );
 
 	Host_InitDecals ();	// reload decals
+	Host_DebugProbe( "after-Host_InitDecals" );
 
 	HPAK_Init();
+	Host_DebugProbe( "after-HPAK_Init" );
 
 	IN_Init();
+	Host_DebugProbe( "after-IN_Init" );
 	Key_Init();
 }
 
