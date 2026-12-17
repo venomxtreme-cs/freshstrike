@@ -6394,7 +6394,7 @@ private:
 	bool DrawGetTextureFile(int id, char *filename, int maxlen)
 	{
 		auto it = m_sIdToName.find(id);
-		if (it == m_sIdToName.end())
+		if (it != m_sIdToName.end())
 		{
 			snprintf(filename, maxlen, "%s", it->second.c_str());
 			return true;

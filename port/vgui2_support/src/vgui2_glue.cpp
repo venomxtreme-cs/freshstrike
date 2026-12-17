@@ -114,20 +114,72 @@ static void *LoadFromGameDir( const char *soname, bool global )
 	return h;
 }
 
-static void NkPreload( const char *soname )
+static void *NkPreload( const char *soname )
 {
 	const char *dir = getenv( "XASH3D_GAMELIBDIR" );
 	if( !dir || !*dir )
 	{
 		NkLog( "preload skipped: XASH3D_GAMELIBDIR empty (%s)", soname );
-		return;
+		return nullptr;
 	}
 	char path[1024];
 	snprintf( path, sizeof( path ), "%s/%s", dir, soname );
-	if( dlopen( path, RTLD_NOW | RTLD_GLOBAL ))
+	void *h = dlopen( path, RTLD_NOW | RTLD_GLOBAL );
+	if( h )
 		NkLog( "preload ok: %s", path );
 	else
 		NkLog( "preload failed: %s: %s", path, dlerror() );
+	return h;
+}
+
+typedef int (*Tier0SpewOutputFn)( int type, const char *msg );
+typedef void (*Tier0SetSpewOutputFn)( Tier0SpewOutputFn fn );
+static thread_local bool g_inTier0Spew;
+
+static int HostTier0Spew( int type, const char *msg )
+{
+	/* SPEW_CONTINUE = 1; keep the UI alive and mirror the message. */
+	if( !msg || g_inTier0Spew )
+		return 1;
+	g_inTier0Spew = true;
+	NkLog( "tier0[%d]: %s", type, msg );
+	g_inTier0Spew = false;
+	return 1;
+}
+
+static void HostInstallTier0Spew( void *tier0 )
+{
+	if( !tier0 )
+		return;
+	Tier0SetSpewOutputFn setSpew = (Tier0SetSpewOutputFn)dlsym( tier0, "SpewOutputFunc" );
+	if( !setSpew )
+	{
+		NkLog( "tier0: SpewOutputFunc not found" );
+		return;
+	}
+	setSpew( HostTier0Spew );
+	NkLog( "tier0: spew bridge installed" );
+}
+
+static void LogSchemeStatus( const char *stage )
+{
+	if( !g_host.scheme )
+	{
+		NkLog( "scheme[%s]: no scheme manager", stage );
+		return;
+	}
+	vgui2::HScheme def = g_host.scheme->GetDefaultScheme();
+	vgui2::IScheme *s = g_host.scheme->GetIScheme( def );
+	NkLog( "scheme[%s]: manager=%p default=%lu ischeme=%p", stage, (void *)g_host.scheme,
+		(unsigned long)def, (void *)s );
+	if( s )
+	{
+		vgui2::HFont fDef = s->GetFont( "Default", false );
+		vgui2::HFont fBold = s->GetFont( "DefaultBold", false );
+		vgui2::HFont fSmall = s->GetFont( "DefaultSmall", false );
+		NkLog( "scheme[%s]: fonts Default=%lu DefaultBold=%lu DefaultSmall=%lu", stage,
+			(unsigned long)fDef, (unsigned long)fBold, (unsigned long)fSmall );
+	}
 }
 
 static void *TryFactories( const char *version )
@@ -331,7 +383,8 @@ static void HostStartupImpl( const char *clientlib, int width, int height )
 		NkLog( "HostStartupImpl: draw API initialized" );
 	}
 
-	NkPreload( "libtier0.so" );
+	void *tier0 = NkPreload( "libtier0.so" );
+	HostInstallTier0Spew( tier0 );
 	NkPreload( "libvstdlib.so" );
 	NkPreload( "libvgui2.so" );
 	NkPreload( "libsteam_api.so" );
@@ -453,12 +506,14 @@ static void HostStartupImpl( const char *clientlib, int width, int height )
 		NkLog( "HostStartupImpl: GameUI::Initialize" );
 		g_host.gameUI->Initialize( g_factories, g_factoryCount );
 		NkLog( "HostStartupImpl: GameUI::Initialize done, engfuncs=%p", (void *)g_host.engfuncs );
+		LogSchemeStatus( "after-Initialize" );
 		if( g_host.engfuncs )
 		{
 			NkLog( "HostStartupImpl: GameUI::Start" );
 			g_host.gameUI->Start( g_host.engfuncs, 0, nullptr );
 			g_host.gameUIStarted = true;
 			NkLog( "HostStartupImpl: GameUI::Start done" );
+			LogSchemeStatus( "after-Start" );
 		}
 	}
 	else
@@ -482,6 +537,7 @@ static void HostStartupImpl( const char *clientlib, int width, int height )
 	if( g_host.gameUIStarted )
 		HostActivateGameUI();
 
+	LogSchemeStatus( "after-Activate" );
 	NkLog( "HostStartupImpl: started ok (gameUI=%p gameConsole=%p active=%d)",
 		(void *)g_host.gameUI, (void *)g_host.gameConsole, HostIsGameUIActive( ));
 }

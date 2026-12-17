@@ -1499,7 +1499,7 @@ void HostSurface::DrawSetAlphaMultiplier( float a )
 
 void HostSurface::LogPanelNode( VPANEL panel, int depth, int &budget )
 {
-	if( !panel || !g_host.ipanel || budget <= 0 || depth > 6 )
+	if( !panel || !g_host.ipanel || budget <= 0 || depth > 10 )
 		return;
 	budget--;
 
@@ -1528,7 +1528,7 @@ void HostSurface::DumpPanelTree( int maxDepth )
 	(void)maxDepth;
 	if( !g_host.ipanel || !_embeddedPanel )
 		return;
-	int budget = 120;
+	int budget = 800;
 	NkLog( "panel tree: embedded=%llu", (unsigned long long)(uintptr_t)_embeddedPanel );
 	LogPanelNode( _embeddedPanel, 0, budget );
 	_panelTreeDumped = true;
