@@ -1,4 +1,4 @@
-﻿# Complete module matrix — everything the NextClient dev shipped
+# Complete module matrix — everything the NextClient dev shipped
 
 This is the authoritative list of **all** modules involved, not just GameUI. It is derived
 from three independent sources, each of which can be re-checked later:
@@ -24,8 +24,8 @@ The extracted lists live in `REVERSED/data/sources/*.txt` and
 
 | Artifact (arm64) | Size class | Compiled from (dev's paths) | Notes |
 |---|---|---|---|
-| `libtier0.so` | small | `dep/NclNitroApi/dep/ncl-hl1-source-sdk/android_stubs/tier0/tier0_android.cpp` | the dev's Android tier0 shim — **we rebuilt it** in `port/shims/tier0` |
-| `libvstdlib.so` | large | `.../android_stubs/vstdlib/vstdlib_android.cpp` | KeyValues + CommandLine + random; **we rebuilt it** in `port/shims/vstdlib` |
+| `libtier0.so` | small | `dep/NclNitroApi/dep/ncl-hl1-source-sdk/android_stubs/tier0/tier0_android.cpp` | the dev's exact Android stub - now replaced by original public `nillerusr/source-engine` tier0 + old-ABI wrappers in `port/shims/tier0` |
+| `libvstdlib.so` | large | `.../android_stubs/vstdlib/vstdlib_android.cpp` | KeyValues + CommandLine + random; now original public `nillerusr/source-engine` vstdlib + hidden tier1 + old-vtable adapters in `port/shims/vstdlib` |
 | `libvgui2.so` | large | `ncl-hl1-source-sdk` → `vgui2/src/*`, `vgui2/surfacelib/*`, `tier1/*`, `stb` | the widget toolkit + GLES2 `SurfaceNext`, `Scheme`, `System`, `InputWin32`, `VPanel`, `VPanelWrapper`, `Bitmap`, font amalgam |
 | `libGameUI.so` | 19.5k symbols | `nextclient/gameui` (202 files), `engine_mini` (headers + 1 TU), `nitro_utils` (9), `ncl-hl1-source-sdk` `tier1`+`tier2`+`vgui2/vgui_controls`+`public/vgui_controls` (220), `stb` | **GameUI + its own copy of the VGUI2 panel/controls layer**, statically linked curl, mbedtls, concurrencpp, TaskCoro, cvars, crosshair, settings, view |
 | `libsteam_api.so` | 838 files | `nextclient/steam_api_proxy/src` (28), `nitro_utils`, `packages/data_encoding`, `stb` | Steam API emulation over Nitro, incl. **`NkVoice`** |

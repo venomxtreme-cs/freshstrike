@@ -40,7 +40,7 @@ Raw output per library is checked in under `docs/evidence/`. Scripts are in
 | `libGameUI.so` | GameUI | **patched + private files** | 345 stock sources; Account/Nk/GeoIP files; 12 hooks in stock files |
 | `libsteam_api.so` | Steam proxy | **mostly private** | 19 stock files, the rest is his own proxy + curl/mbedtls |
 | `libvgui2.so` | SDK VGUI2 | **stock + font path** | 91/91 stock, only `surfacelib/StbFont.*` added |
-| `libtier0.so`, `libvstdlib.so` | SDK stubs | **rebuilt** | the `android_stubs` sources were never published (see `OTHER_MODULES.md`) |
+| `libtier0.so`, `libvstdlib.so` | SDK stubs | **replaced with original source-engine builds** | the `android_stubs` sources were never published, but original public `nillerusr/source-engine` tier0/tier1/vstdlib now builds in `port/shims` with thin GoldSrc/NCL ABI adapters (see `OTHER_MODULES.md`) |
 
 So the answer is: **yes, the engine is modified** — more than any other library — and so are
 the client, the menu, GameUI, the filesystem module and all three GLES renderer backends.
@@ -286,7 +286,9 @@ starts from real code rather than from headers:
 The dev's five private files sit between the two: they keep the `InitAPI` contract of both
 public trees, adapt freevgui's `vgui::SurfaceBase` to VGUI2's surface backend, and add the
 `GameUI007` module loader (`port/vgui2_support/src/vgui2_api.h` holds the vtable offsets used
-for that).
+for that). Public `kungfulon/xash3d-fwgs` has a `vgui2_support` branch (`162e13a`), but it is
+the older VGUI1/global-surface model and is not compatible with NextClient's typed vgui2
+host contract, so the typed host in `port/vgui2_support` remains the implementation.
 
 `InitAPI` speaks the **stock** `legacy_vguiapi_t` (`engine/vgui_api.h`), not a NextClient struct
 — the engine fills it from `gLegacyEngfuncs` and reads `.Startup` at offset 192 right after the
@@ -333,8 +335,8 @@ GLES3-only custom render resolution in `VID_SaveWindowSize`) are in
 
 | Library | Conclusion |
 |---|---|
-| `libtier0.so` | 45 exports, matches the dev's `android_stubs` (rebuilt in `port/shims`) |
-| `libvstdlib.so` | 428 exports, rebuilt in `port/shims` |
+| `libtier0.so` | reference had 45 dev-stub exports; now the original public `nillerusr/source-engine` tier0 (full API) + old-ABI wrappers (`GetCommandLine`, old long `ThreadInterlocked*`) in `port/shims/tier0` |
+| `libvstdlib.so` | reference had 428 dev-stub exports; now original public `nillerusr/source-engine` vstdlib + hidden tier1 with old 12-slot/7-slot vtable adapters in `port/shims/vstdlib` |
 | `libyapb_android_arm64.so` | stock `yapb` at `4967a22`, no additions |
 | `libcs_android_arm64.so` | stripped Regamedll build, exports 9010 symbols, no NK identifiers |
 | `libmenu.so` (Xash APK) | stock `FWGS/mainui` at `a247761` |
@@ -359,7 +361,7 @@ private files of glue over two public projects**, not a rewrite, and there is a 
 | filesystem asset index | 0 | 1 | open |
 | **renderers (gles3compat, gles1, gl4es)** | 0 | **3** | open |
 | engine loader (`port/engine`) | 0 | 0 | **done** |
-| tier0 / vstdlib shims | 0 | 0 | **done** |
+| tier0 / vstdlib | 0 | 0 | **done** (original `nillerusr/source-engine` tier0/tier1/vstdlib + old-ABI adapters in `port/shims`) |
 | Account (`gameui/src/Account`) | 9 | 0 | open |
 | steam proxy private (friends/avatar/voice/ticket) | 18 | 0 | open |
 | `cl_dll/nk` HUD suite | 47 | 4 hooks | open |

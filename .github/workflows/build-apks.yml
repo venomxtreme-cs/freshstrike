@@ -42,6 +42,7 @@ env:
   TAOCPP_JSON_SHA: 330129305f15fbfba5e0716db25e245f0b4d8b0f
   PEGTL_SHA: d59d07a84cd437e2047c8303387c274587698aa9
   CONCURRENCPP_SHA: 7a88f5401e15e1b64acae70077e40df1a5a9f6bf
+  SOURCE_ENGINE_SHA: 9f9a2053b7a449ec8389c3eeaad693aa113396ec
   NDK_VERSION: 29.0.14206865
   NDK_CS16: 28.2.13676358
   ABI: ${{ inputs.abi || 'arm64-v8a armeabi-v7a' }}
@@ -181,6 +182,16 @@ jobs:
           fetch_pin https://github.com/taocpp/json.git "$RUNNER_TEMP/ncl/taocpp-json" "$TAOCPP_JSON_SHA"
           fetch_pin https://github.com/taocpp/PEGTL.git "$RUNNER_TEMP/ncl/PEGTL" "$PEGTL_SHA"
           fetch_pin https://github.com/David-Haim/concurrencpp.git "$RUNNER_TEMP/ncl/concurrencpp" "$CONCURRENCPP_SHA"
+          # Original public tier0/tier1/vstdlib sources (nillerusr/source-engine).
+          mkdir -p "$RUNNER_TEMP/ncl/source-engine"
+          git -C "$RUNNER_TEMP/ncl/source-engine" init -q
+          git -C "$RUNNER_TEMP/ncl/source-engine" remote add origin https://github.com/nillerusr/source-engine.git
+          git -C "$RUNNER_TEMP/ncl/source-engine" sparse-checkout init --cone
+          git -C "$RUNNER_TEMP/ncl/source-engine" sparse-checkout set \
+            tier0 tier1 vstdlib public common mathlib unitlib inputsystem utils/lzma
+          git -C "$RUNNER_TEMP/ncl/source-engine" fetch -q --depth 1 --filter=blob:none \
+            https://github.com/nillerusr/source-engine.git "$SOURCE_ENGINE_SHA"
+          git -C "$RUNNER_TEMP/ncl/source-engine" checkout -q FETCH_HEAD
 
       - name: build our nextclient libraries
         run: |
@@ -195,6 +206,7 @@ jobs:
               -DTAOCPP_JSON_ROOT="$RUNNER_TEMP/ncl/taocpp-json" \
               -DTAOCPP_PEGTL_ROOT="$RUNNER_TEMP/ncl/PEGTL" \
               -DCONCURRENCPP_ROOT="$RUNNER_TEMP/ncl/concurrencpp" \
+              -DSOURCE_ENGINE_ROOT="$RUNNER_TEMP/ncl/source-engine" \
               -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/${NDK_VERSION}/build/cmake/android.toolchain.cmake" \
               -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-21 -DCMAKE_BUILD_TYPE=Release
             cmake --build "$RUNNER_TEMP/port-xash-$abi"
@@ -450,6 +462,16 @@ jobs:
           fetch_pin https://github.com/taocpp/json.git "$RUNNER_TEMP/ncl/taocpp-json" "$TAOCPP_JSON_SHA"
           fetch_pin https://github.com/taocpp/PEGTL.git "$RUNNER_TEMP/ncl/PEGTL" "$PEGTL_SHA"
           fetch_pin https://github.com/David-Haim/concurrencpp.git "$RUNNER_TEMP/ncl/concurrencpp" "$CONCURRENCPP_SHA"
+          # Original public tier0/tier1/vstdlib sources (nillerusr/source-engine).
+          mkdir -p "$RUNNER_TEMP/ncl/source-engine"
+          git -C "$RUNNER_TEMP/ncl/source-engine" init -q
+          git -C "$RUNNER_TEMP/ncl/source-engine" remote add origin https://github.com/nillerusr/source-engine.git
+          git -C "$RUNNER_TEMP/ncl/source-engine" sparse-checkout init --cone
+          git -C "$RUNNER_TEMP/ncl/source-engine" sparse-checkout set \
+            tier0 tier1 vstdlib public common mathlib unitlib inputsystem utils/lzma
+          git -C "$RUNNER_TEMP/ncl/source-engine" fetch -q --depth 1 --filter=blob:none \
+            https://github.com/nillerusr/source-engine.git "$SOURCE_ENGINE_SHA"
+          git -C "$RUNNER_TEMP/ncl/source-engine" checkout -q FETCH_HEAD
 
       - name: build our nextclient libraries
         run: |
@@ -464,6 +486,7 @@ jobs:
               -DTAOCPP_JSON_ROOT="$RUNNER_TEMP/ncl/taocpp-json" \
               -DTAOCPP_PEGTL_ROOT="$RUNNER_TEMP/ncl/PEGTL" \
               -DCONCURRENCPP_ROOT="$RUNNER_TEMP/ncl/concurrencpp" \
+              -DSOURCE_ENGINE_ROOT="$RUNNER_TEMP/ncl/source-engine" \
               -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/${NDK_VERSION}/build/cmake/android.toolchain.cmake" \
               -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-21 -DCMAKE_BUILD_TYPE=Release
             cmake --build "$RUNNER_TEMP/port-cs16-$abi"

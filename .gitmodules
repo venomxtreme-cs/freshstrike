@@ -23,3 +23,7 @@
 [submodule "upstream/vgui2-support"]
 	path = upstream/vgui2-support
 	url = https://github.com/kungfulon/fwgs-vgui2-support.git
+
+[submodule "upstream/source-engine"]
+	path = upstream/source-engine
+	url = https://github.com/nillerusr/source-engine

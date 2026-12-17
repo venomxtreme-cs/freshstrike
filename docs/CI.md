@@ -46,7 +46,8 @@ The workflow builds the pinned upstream trees, then overlays this repo on top be
 1. **`port/`** — always built with the Android NDK for the requested ABI and copied into
    `android/app/src/main/jniLibs/<abi>/` of both apps:
    * `libvgui2_support.so` (the GameUI host, `InitAPI`/`InitAPIEx`)
-   * `libtier0.so`, `libvstdlib.so` (shims, needed by `libGameUI`/`libvgui2`/`libsteam_api`)
+   * `libtier0.so`, `libvstdlib.so` (original public `nillerusr/source-engine`
+     tier0/tier1/vstdlib + old-ABI adapters, needed by `libGameUI`/`libvgui2`/`libsteam_api`)
 2. **`overlay/xash3d-fwgs/`** — copied over the engine tree if present. This is where the
    engine patch set lands: `vgui_draw.c` (VGUI ABI + `InitAPI` probe), `ref_common.c`
    (renderer order), `vid_sdl2.c` (custom render resolution), `filesystem/android.c`
@@ -84,7 +85,7 @@ half of NextClient's Android build is public and half never was:
 | Module | Where it comes from | State |
 |---|---|---|
 | `libvgui2_support.so` (VGUI host: `InitAPI`, input, paint, shutdown) | our `port/vgui2_support` | **built** |
-| `libtier0.so`, `libvstdlib.so` (Android shims GameUI/vgui2/steam_api link against) | our `port/shims` | **built** |
+| `libtier0.so`, `libvstdlib.so` (Android shims GameUI/vgui2/steam_api link against) | original public `nillerusr/source-engine` `tier0`/`tier1`/`vstdlib` + `port/shims` old-ABI adapters | **built** |
 | engine, filesystem, menu, three GLES renderers | `xash3d-fwgs` pin | **built** (stock) |
 | `cl_dll`, ReGameDLL_CS, `mainui_cpp`, yapb | `cs16-client` pin | **built** (stock) |
 | NextClient GameUI (`libGameUI.so`, GameUI 2.4.0) | `CS-NextClient/NextClient` pin — built by our Android CMake port in `port/gameui/` with SDK/NextClient overlays; private `Nk*`/`Account/*` modules are not in the public tree and still need Ghidra-based reimplementation | **built** (partial: public modules + overlays) |

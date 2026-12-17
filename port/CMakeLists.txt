@@ -14,16 +14,20 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(XASH_ENGINE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../upstream/xash3d-fwgs"
     CACHE PATH "xash3d-fwgs checkout (must contain engine/vgui_api.h)")
 
+# Checked-out nillerusr/source-engine tree: original public tier0/tier1/vstdlib
+# sources (tier0 and vstdlib are compiled by port/shims; tier1 is a private
+# static archive inside libvstdlib.so). Override with -DSOURCE_ENGINE_ROOT=...
+set(SOURCE_ENGINE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../upstream/source-engine"
+    CACHE PATH "nillerusr/source-engine checkout (tier0, tier1, vstdlib, public, common, utils/lzma)")
+
 # ---------------------------------------------------------------------------
-# tier0 / vstdlib shims
+# tier0 / vstdlib (original source-engine sources + GoldSrc/NCL ABI adapters)
 #
-# These are NOT public code: the reference build has
-#   android_stubs/tier0/tier0_android.cpp
-#   android_stubs/vstdlib/vstdlib_android.cpp
-# inside the ncl-hl1-source-sdk fork. Put your implementation in
-# port/shims/tier0/ and port/shims/vstdlib/ and they are picked up here.
-# See docs/OTHER_MODULES.md for the required exports and the DWARF command
-# that gives you exact prototypes.
+# libtier0.so is built from the public nillerusr/source-engine tier0 tree;
+# libvstdlib.so from its vstdlib tree + private tier1, with thin adapters in
+# port/shims/* restoring the old 12-slot ICommandLine and 7-slot
+# IKeyValuesSystem vtables the NCL/NextClient libraries were compiled against.
+# See docs/OTHER_MODULES.md.
 # ---------------------------------------------------------------------------
 foreach(shim tier0 vstdlib)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/shims/${shim}/CMakeLists.txt")

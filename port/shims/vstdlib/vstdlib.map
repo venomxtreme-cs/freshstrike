@@ -1,0 +1,35 @@
+{
+  global:
+    /* old GoldSrc/NCL ABI singleton accessors (vstdlib_compat.cpp) */
+    CommandLine;
+    KeyValuesSystem;
+
+    /* original vstdlib random stream API (vstdlib/random.cpp) */
+    RandomSeed;
+    RandomFloat;
+    RandomFloatExp;
+    RandomInt;
+    RandomGaussianFloat;
+    InstallUniformRandomStream;
+    _ZN20CUniformRandomStream*;
+    _ZN21CGaussianRandomStream*;
+    _ZTI20IUniformRandomStream;
+    _ZTS20IUniformRandomStream;
+    _ZTI20CUniformRandomStream;
+    _ZTS20CUniformRandomStream;
+    _ZTV20CUniformRandomStream;
+    _ZTI21CGaussianRandomStream;
+    _ZTS21CGaussianRandomStream;
+
+    /* static libc++/libc++abi runtime the NCL modules resolve against
+       (same role libvstdlib.so plays in the reference APK) */
+    _Z*;
+    __cxa*;
+    __gxx*;
+    __dynamic_cast;
+    __emutls_get_address;
+    __llvm_fs_discriminator__;
+
+  local:
+    *;
+};

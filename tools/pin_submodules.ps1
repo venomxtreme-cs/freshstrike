@@ -24,6 +24,8 @@ $pins = [ordered]@{
     # public host sources (no mirror needed): the VGUI2 support API on the engine side
     'upstream/freevgui'            = '410c35cd7ed4271ebc0b49ddb5351a248447c319'
     'upstream/vgui2-support'       = '91868378f21ebb39aefd255db5ae6e21b74a4a3b'
+    # original public tier0 / tier1 / vstdlib sources
+    'upstream/source-engine'       = '9f9a2053b7a449ec8389c3eeaad693aa113396ec'
 }
 
 foreach ($path in $pins.Keys) {

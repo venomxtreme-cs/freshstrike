@@ -23,7 +23,7 @@ docs/
 port/
   engine/                engine-side loader (vgui2_host.h/.c) + integration steps
   vgui2_support/         the GameUI host library (InitAPI, module loading, GameUI007)
-  shims/                 tier0 / vstdlib Android shims (implemented, see docs/OTHER_MODULES.md)
+  shims/                 original source-engine tier0/vstdlib + old-ABI adapters (see docs/OTHER_MODULES.md)
 upstream/                (git submodules, pinned - see docs/SOURCE_PINS.md)
   NextClient             @ 1b0c7bd   GameUI / VGUI2 / Nitro / Steam proxy
   cs16-client            @ bb60674   game modules + Android host
@@ -31,6 +31,7 @@ upstream/                (git submodules, pinned - see docs/SOURCE_PINS.md)
   vgui2-dev              @ bb7fdba   the host's vendored VGUI2 dev package
   freevgui               @ 410c35c   engine-side VGUI2 support API (public)
   vgui2-support          @ 9186837   public `InitAPI` host reference (public)
+  source-engine          @ 9f9a205   original public tier0 / tier1 / vstdlib sources
 ```
 
 Upstream sources are **submodules**, so your changes stay in this repo:
@@ -82,8 +83,11 @@ library directory.
 
 ## Build (verified)
 
-Produces three self-contained arm64 libraries: `libvgui2_support.so`, `libtier0.so`,
-`libvstdlib.so` (no `libc++_shared.so` dependency; `DT_NEEDED` is only libdl/liblog/libm/libc).
+`port/shims/tier0` and `port/shims/vstdlib` build the original public
+`nillerusr/source-engine` tier0/tier1/vstdlib sources with thin old GoldSrc/NCL ABI adapters,
+producing `libtier0.so` and `libvstdlib.so` alongside `libvgui2_support.so` (no
+`libc++_shared.so` dependency; `libvstdlib.so` links its own copy of the kernel libs and
+`libtier0.so`, which provides the Android log/spew side).
 
 ```bash
 cmake -B build-arm64 -S port -G Ninja \
@@ -104,9 +108,11 @@ $ndk  = "$env:LOCALAPPDATA\Android\Sdk\ndk\29.0.13846066"
 & $cm --build build-arm64
 ```
 
-Export parity with the reference libraries was checked symbol by symbol:
-`libtier0.so` 45/45 exports, and every `tier0`/`vstdlib` symbol imported by
-`libGameUI.so` (77), `libvgui2.so` (38) and `libsteam_api.so` (38) is covered.
+The old ABI contract with the reference libraries is covered symbol by symbol:
+`libtier0.so` still provides all 45 old exports (via the original source-engine tier0 plus the
+`tier0_compat.cpp` wrappers), and every `tier0`/`vstdlib` symbol imported by `libGameUI.so`,
+`libvgui2.so` and `libsteam_api.so` (`CommandLine`, `KeyValuesSystem`, `RandomFloat`, libc++
+runtime) is covered by the original source-engine vstdlib build.
 `libvgui2_support.so` now exports `InitAPI` (the stock `legacy_vguiapi_t` contract the
 engine calls, with `static_assert`s on every offset) plus `InitAPIEx`, our extended entry
 point for `port/engine/vgui2_host.c`; everything else is hidden. The whole input path
@@ -123,7 +129,7 @@ https://github.com/venomxtreme-cs/freshstrike   (public)
 ```bash
 git clone https://github.com/venomxtreme-cs/freshstrike
 cd freshstrike
-git submodule update --init --recursive      # brings in the eight pinned upstreams
+git submodule update --init --recursive      # brings in the nine pinned upstreams
 ```
 
 (The GitHub account that owns the token here is `venomxtreme-cs`; `itsmoha21` does not exist.
@@ -134,7 +140,7 @@ account's billing is blocked ("recent account payments have failed"); public rep
 free standard runners. Nothing upstream is redistributed: the tree stores only submodule
 gitlinks (commit SHAs), and every pin resolves against a public upstream
 (`CS-NextClient/*`, `Velaron/cs16-client`, `FWGS/xash3d-fwgs`, `kungfulon/vgui2-dev`,
-`FWGS/freevgui`, `kungfulon/fwgs-vgui2-support`). See `docs/SOURCE_PINS.md`.
+`FWGS/freevgui`, `kungfulon/fwgs-vgui2-support`, `nillerusr/source-engine`). See `docs/SOURCE_PINS.md`.
 
 ### How the upstreams were imported without cloning them first
 

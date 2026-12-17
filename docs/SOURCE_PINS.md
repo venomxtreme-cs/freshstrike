@@ -1,4 +1,4 @@
-﻿# Upstream pins
+# Upstream pins
 
 The trees this port is built on are git submodules under `upstream/`, pinned to exact
 commits. Rebuilding at these pins reproduces the reference APKs' sources (except the engine
@@ -14,6 +14,7 @@ commit and the never-published parts, see below).
 | `upstream/xash3d-fwgs` | `https://github.com/FWGS/xash3d-fwgs` (**public**) | `f31b8c3b0cb6290c666222348d8ff2b1ba2f6e26` | 2026-12-09 | closest reproducible commit to the reference engine (see caveat) |
 | `upstream/freevgui` | `https://github.com/FWGS/freevgui` (**public**, no mirror needed) | `410c35cd7ed4271ebc0b49ddb5351a248447c319` | 2026-12 | the clearest public implementation of the host contract: `platform/xash3d-fwgs/app.cpp` defines both the legacy `VGUI_SUPPORT_INIT InitAPI( vguiapi_t * )` and the versioned `GetVGUISupportAPI`, and `XashFillInterface` lists the 8 entry points (`Startup`, `Shutdown`, `GetPanel`, `Paint`, `Mouse`, `Key`, `MouseMove`, `TextInput`) our `libvgui2_support.so` must supply. The tree is VGUI**1**, so only that platform directory is reusable. `xash3d-fwgs` pins this exact commit as `3rdparty/freevgui` (built only for x86 desktop, hence the submodule rather than the subproject) |
 | `upstream/vgui2-support` | `https://github.com/kungfulon/fwgs-vgui2-support` (**public**, no mirror needed) | `91868378f21ebb39aefd255db5ae6e21b74a4a3b` | 2019 | the closest public relative of the private host: `vgui2_support/src/vgui_int.cpp` is the same `extern "C" EXPORT_FUNCTION InitAPI( vguiapi_t * )` contract, and the tree also carries `CBaseUI`, `BaseUISurface`, `CGameUIFuncs`, `KeyValues` — the starting point for reconstructing the 5 private `.cpp` files |
+| `upstream/source-engine` | `https://github.com/nillerusr/source-engine` (**public**) | `9f9a2053b7a449ec8389c3eeaad693aa113396ec` | 2026-12 | original public `tier0`, `tier1`, `vstdlib`, `public`, `common` and `utils/lzma` sources with Android/Linux support; `port/shims` compiles the real tier0/vstdlib from here and adds thin old-GoldSrc/NCL ABI adapters |
 
 ## What the public trees do NOT contain
 
@@ -22,12 +23,12 @@ cross-checking the DWARF paths against the public repos at the pins above:
 
 | Missing | Proof | Consequence |
 |---|---|---|
-| `ncl-hl1-source-sdk/android_stubs/{tier0,vstdlib}` | the SDK at `7950219` has no `android_stubs/` directory at all | the shims are reconstructed in `port/shims/` (see `OTHER_MODULES.md`) |
+| `ncl-hl1-source-sdk/android_stubs/{tier0,vstdlib}` | the SDK at `7950219` has no `android_stubs/` directory at all | the dev's exact stub files are still private, but the original public `nillerusr/source-engine` tier0/tier1/vstdlib sources replace them; `port/shims` builds those originals with thin ABI adapters for the old GoldSrc/NCL vtables |
 | `nextclient/gameui/src/Account/*` (`NkAccount`, `NkHttp`, `NkJson`, `NkAvatares`, `NkAvatarSteam`) | paths are in `libGameUI.so`'s DWARF, but `nextclient/gameui/src` in the public tree has no `Account/` and the full history (478 commits) never had it | the account/friends UI has to be re-created or obtained from the dev |
 | `nextclient/steam_api_proxy/src/api_impl/{NkVoice,AvatarDownloader,AvatarPublisher,CustomAvatarStore,SteamFriendsProxy,...}` | only `SteamAPI.cpp` is public; DWARF lists the rest | the Steam proxy's friends/avatar/voice parts are binary-only |
 | `cs16-client/cl_dll/nk/*` (47 files) | public `cs16-client` has no `cl_dll/nk`; the paths only exist in `libclient_android_arm64.so` | the HUD suite (radar/crosshair/killfeed/avatars) is binary-only, see `HUD_AND_RADAR.md` |
 | `cs16-client/3rdparty/mainui_cpp/menus/Nk*` (5 pages) | public tree has `mainui_cpp` but no `Nk*` pages | the NextClient settings pages are binary-only |
-| `3rdparty/vgui2_support/*.cpp` (`vgui_int`, `vgui_surf`, `vgui2_surf`, `vgui2_gameui`, `vgui2_int`) | not in `xash3d-fwgs`; only in the dev's fork | reconstructed in `port/vgui2_support`; three public relatives are pinned to help: `upstream/freevgui` (engine-side `InitAPI`, same `vguiapi_t` contract), `upstream/vgui2-support` (`InitAPI` + `CBaseUI`/`BaseUISurface` family) and `upstream/vgui2-dev` (the vendored `vgui2_support_vgui2-dev` package, supplies `Panel.cpp`/`VGui2Interfaces.cpp`/`KeyValues.cpp`) |
+| `3rdparty/vgui2_support/*.cpp` (`vgui_int`, `vgui_surf`, `vgui2_surf`, `vgui2_gameui`, `vgui2_int`) | not in `xash3d-fwgs`; only in the dev's fork | reconstructed in `port/vgui2_support`; public `kungfulon/xash3d-fwgs` branch `vgui2_support` (`162e13a`) was checked and is a VGUI1/old global-surface host, not drop-in for NextClient's typed vgui2, so our typed host stays built from the public SDK/freevgui/vgui2-dev contracts; three public relatives are pinned to help: `upstream/freevgui` (engine-side `InitAPI`, same `vguiapi_t` contract), `upstream/vgui2-support` (`InitAPI` + `CBaseUI`/`BaseUISurface` family) and `upstream/vgui2-dev` (the vendored `vgui2_support_vgui2-dev` package, supplies `Panel.cpp`/`VGui2Interfaces.cpp`/`KeyValues.cpp`) |
 | engine commit `a4d4155-dirty` | not reachable from `FWGS/xash3d-fwgs` | pinned to `f31b8c3b`, engine loader added by `port/engine`; the source-level drift this pin causes is listed in `LIB_MODIFICATIONS.md` (108 names, of which the `Nk*`/`VGui*` ones are NextClient code and the rest is version skew) |
 
 These are exactly the pieces that must be written from the binaries; everything else can be
@@ -35,7 +36,7 @@ compiled from the pins above.
 
 ## Why every pin is a public URL
 
-All eight submodules point at **public** upstream repositories, because this repo itself is
+All nine submodules point at **public** upstream repositories, because this repo itself is
 public and CI builds on free standard runners:
 
 - it makes `git submodule update --init --recursive` work for anyone who clones it, with no
@@ -78,6 +79,7 @@ fetches them at the exact commits below before configuring:
 | `taocpp/json` | `https://github.com/taocpp/json` | `330129305f15fbfba5e0716db25e245f0b4d8b0f` (tag `1.0.0-beta.14`) | GameUI config/account JSON |
 | `taocpp/PEGTL` | `https://github.com/taocpp/PEGTL` | `d59d07a84cd437e2047c8303387c274587698aa9` (tag `3.2.9`) | parser headers required by taocpp/json |
 | `concurrencpp` | `https://github.com/David-Haim/concurrencpp` | `7a88f5401e15e1b64acae70077e40df1a5a9f6bf` (tag `v.0.1.7`) | async task runtime used by GameUI |
+| `source-engine` (tier0/tier1/vstdlib) | `https://github.com/nillerusr/source-engine` | `9f9a2053b7a449ec8389c3eeaad693aa113396ec` | original public `tier0`, `tier1`, `vstdlib` sources compiled by `port/shims` into `libtier0.so`/`libvstdlib.so`; CI sparse-checks out `tier0 tier1 vstdlib public common mathlib unitlib inputsystem utils/lzma` |
 
 ## Caveat: the reference engine commit is not public
 
@@ -129,6 +131,7 @@ git -C upstream/cs16-client log -1 --format='%H %ad %s' --date=short
 git -C upstream/xash3d-fwgs log -1 --format='%H %ad %s' --date=short
 git -C upstream/freevgui log -1 --format='%H %ad %s' --date=short
 git -C upstream/vgui2-support log -1 --format='%H %ad %s' --date=short
+git -C upstream/source-engine log -1 --format='%H %ad %s' --date=short
 ```
 
 They must print exactly the SHAs in the table.
