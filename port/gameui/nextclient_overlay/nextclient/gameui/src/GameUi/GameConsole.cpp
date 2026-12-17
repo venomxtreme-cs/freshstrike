@@ -257,6 +257,12 @@ void CGameConsole::ActivateDelayed(float time)
     m_pConsole->PostMessage(m_pConsole, new KeyValues("Activate"), time);
 }
 
+void CGameConsole::SetParent(int parent)
+{
+    // Legacy IGameConsole slot: the stock interface passes a 32-bit value.
+    SetParent(static_cast<vgui2::VPANEL>(static_cast<unsigned int>(parent)));
+}
+
 void CGameConsole::SetParent(vgui2::VPANEL parent)
 {
     if (!m_bInitialized)
