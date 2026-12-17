@@ -186,6 +186,7 @@ jobs:
         run: |
           set -euo pipefail
           strip="$ANDROID_HOME/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          readelf="$ANDROID_HOME/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           for abi in ${ABI}; do
             cmake -B "$RUNNER_TEMP/port-xash-$abi" -S port -G Ninja \
               -DXASH_ENGINE_ROOT="$RUNNER_TEMP/xash" \
@@ -197,9 +198,36 @@ jobs:
               -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/${NDK_VERSION}/build/cmake/android.toolchain.cmake" \
               -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-21 -DCMAKE_BUILD_TYPE=Release
             cmake --build "$RUNNER_TEMP/port-xash-$abi"
-            mkdir -p "$RUNNER_TEMP/xash/android/app/src/main/jniLibs/$abi"
-            find "$RUNNER_TEMP/port-xash-$abi" -name '*.so' -exec cp -v {} "$RUNNER_TEMP/xash/android/app/src/main/jniLibs/$abi/" \;
-            "$strip" --strip-unneeded "$RUNNER_TEMP/xash/android/app/src/main/jniLibs/$abi/"*.so
+            build="$RUNNER_TEMP/port-xash-$abi"
+            dest="$RUNNER_TEMP/xash/android/app/src/main/jniLibs/$abi"
+            mkdir -p "$dest"
+            # Copy only the libraries our build produces. A recursive find over
+            # the build tree would also pick staged upstream SDK files (32-bit
+            # x86 Linux tier0/vstdlib/steam_api) that must never be packaged.
+            rm -f "$dest"/*.so
+            for so in \
+              "$build/shims/tier0/libtier0.so" \
+              "$build/shims/vstdlib/libvstdlib.so" \
+              "$build/gameui/libGameUI.so" \
+              "$build/gameui/libvgui2.so" \
+              "$build/gameui/libvgui2_support.so" \
+              "$build/gameui/libsteam_api.so"; do
+              [ -f "$so" ] || { echo "missing built library: $so"; exit 1; }
+              cp -v "$so" "$dest/"
+            done
+            case "$abi" in
+              arm64-v8a) want="AArch64" ;;
+              armeabi-v7a) want="ARM" ;;
+              *) echo "unsupported abi: $abi"; exit 1 ;;
+            esac
+            for so in "$dest"/*.so; do
+              mach=$("$readelf" -h "$so" | awk -F: '/Machine:/ {gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2}')
+              if [ "$mach" != "$want" ]; then
+                echo "wrong architecture for $so: $mach (expected $want)"
+                exit 1
+              fi
+            done
+            "$strip" --strip-unneeded "$dest/"*.so
           done
 
       - name: build apk
@@ -427,6 +455,7 @@ jobs:
         run: |
           set -euo pipefail
           strip="$ANDROID_HOME/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          readelf="$ANDROID_HOME/ndk/${NDK_CS16}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           for abi in ${ABI}; do
             cmake -B "$RUNNER_TEMP/port-cs16-$abi" -S port -G Ninja \
               -DXASH_ENGINE_ROOT="$RUNNER_TEMP/xash" \
@@ -438,9 +467,35 @@ jobs:
               -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/${NDK_VERSION}/build/cmake/android.toolchain.cmake" \
               -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-21 -DCMAKE_BUILD_TYPE=Release
             cmake --build "$RUNNER_TEMP/port-cs16-$abi"
-            mkdir -p "$RUNNER_TEMP/cs16/android/app/src/main/jniLibs/$abi"
-            find "$RUNNER_TEMP/port-cs16-$abi" -name '*.so' -exec cp -v {} "$RUNNER_TEMP/cs16/android/app/src/main/jniLibs/$abi/" \;
-            "$strip" --strip-unneeded "$RUNNER_TEMP/cs16/android/app/src/main/jniLibs/$abi/"*.so
+            build="$RUNNER_TEMP/port-cs16-$abi"
+            dest="$RUNNER_TEMP/cs16/android/app/src/main/jniLibs/$abi"
+            mkdir -p "$dest"
+            # Copy only the libraries our build produces (see xash3d job: a
+            # recursive find also collects staged x86 SDK libs).
+            rm -f "$dest"/*.so
+            for so in \
+              "$build/shims/tier0/libtier0.so" \
+              "$build/shims/vstdlib/libvstdlib.so" \
+              "$build/gameui/libGameUI.so" \
+              "$build/gameui/libvgui2.so" \
+              "$build/gameui/libvgui2_support.so" \
+              "$build/gameui/libsteam_api.so"; do
+              [ -f "$so" ] || { echo "missing built library: $so"; exit 1; }
+              cp -v "$so" "$dest/"
+            done
+            case "$abi" in
+              arm64-v8a) want="AArch64" ;;
+              armeabi-v7a) want="ARM" ;;
+              *) echo "unsupported abi: $abi"; exit 1 ;;
+            esac
+            for so in "$dest"/*.so; do
+              mach=$("$readelf" -h "$so" | awk -F: '/Machine:/ {gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2}')
+              if [ "$mach" != "$want" ]; then
+                echo "wrong architecture for $so: $mach (expected $want)"
+                exit 1
+              fi
+            done
+            "$strip" --strip-unneeded "$dest/"*.so
           done
 
       - name: stage nextclient assets for the cs16 apk

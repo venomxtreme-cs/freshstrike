@@ -553,6 +553,20 @@ qboolean VGui_LoadProgs( HINSTANCE hInstance )
 }
 
 /*
+=================
+VGui_IsHostStarted
+
+true only after the typed GameUI host has finished startup
+=================
+*/
+qboolean VGui_IsHostStarted( void )
+{
+	if( vgui.hasHostApi && vgui.hostApi.IsStarted )
+		return vgui.hostApi.IsStarted() ? true : false;
+	return false;
+}
+
+/*
 ================
 VGui_Startup
 
@@ -579,6 +593,16 @@ void VGui_Startup( HINSTANCE clientInstance, int width, int height )
 		// The host receives the engine callback table directly; it resolves
 		// libGameUI.so and friends from XASH3D_GAMELIBDIR itself.
 		vgui.hostApi.Startup( NULL, width, height, &gEngfuncs );
+
+		// When the NextClient GameUI is running the stock 2D libmenu must stay
+		// idle; otherwise both menus draw and react to the same input.
+		if( VGui_IsHostStarted() && gameui.hInstance )
+		{
+			gameui.drawLogo = false;
+			if( gameui.dllFuncs.pfnSetActiveMenu )
+				gameui.dllFuncs.pfnSetActiveMenu( false );
+			Con_Reportf( "VGui_Startup: NextClient GameUI host active, stock menu deactivated\n" );
+		}
 		return;
 	}
 

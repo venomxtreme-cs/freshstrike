@@ -947,6 +947,16 @@ void GAME_EXPORT Key_Event( int key, int down )
 
 	if( cls.key_dest == key_menu )
 	{
+		// NextClient GameUI host already received the key through
+		// VGui_KeyEvent above.  Mouse buttons are not part of the VGUI key
+		// table, so forward them as mouse events and skip the stock libmenu.
+		if( VGui_IsHostStarted( ))
+		{
+			if( key >= K_MOUSE1 && key <= K_MOUSE3 )
+				VGui_MouseEvent( key, down ? 1 : 0 );
+			return;
+		}
+
 		// classic Xash3D menus don't have an extension that tells engine
 		// to enable text input
 		if( !gameui.use_extended_api )

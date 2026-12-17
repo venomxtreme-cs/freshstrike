@@ -42,6 +42,9 @@ typedef struct vgui2_host_api_s
 	void	(*ConsolePrintf)( const char *fmt, ... );
 	void	(*LoadingStarted)( const char *type, const char *name );
 	void	(*LoadingFinished)( const char *type, const char *name );
+
+	/* host state query (optional, may be NULL); 1 once GameUI is initialized */
+	int	(*IsStarted)( void );
 } vgui2_host_api_t;
 
 /*

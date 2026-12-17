@@ -44,6 +44,10 @@ static void UI_ToggleAllowConsole_f( void )
 
 void UI_UpdateMenu( float realtime )
 {
+	// NextClient GameUI paints itself through VGui_Paint; keep the stock 2D
+	// menu idle so it neither draws nor updates behind the new menu.
+	if( VGui_IsHostStarted( ))
+		return;
 	if( !gameui.hInstance ) return;
 
 	// don't draw menu over console
@@ -75,12 +79,14 @@ void UI_UpdateMenu( float realtime )
 
 void UI_KeyEvent( int key, qboolean down )
 {
+	if( VGui_IsHostStarted( )) return;
 	if( !gameui.hInstance ) return;
 	gameui.dllFuncs.pfnKeyEvent( key, down );
 }
 
 void UI_MouseMove( int x, int y )
 {
+	if( VGui_IsHostStarted( )) return;
 	if( !gameui.hInstance ) return;
 	gameui.dllFuncs.pfnMouseMove( x, y );
 }
@@ -88,7 +94,7 @@ void UI_MouseMove( int x, int y )
 void UI_SetActiveMenu( qboolean fActive )
 {
 	// NextClient GameUI host: the engine chooses when the menu is visible.
-	if( VGui_IsActive())
+	if( VGui_IsHostStarted( ))
 	{
 		if( fActive )
 		{
@@ -100,6 +106,7 @@ void UI_SetActiveMenu( qboolean fActive )
 			VGui_HideGameUI();
 			Key_SetKeyDest( key_game );
 		}
+		return;
 	}
 
 	if( !gameui.hInstance )
@@ -152,18 +159,22 @@ qboolean UI_CreditsActive( void )
 
 void UI_CharEvent( int key )
 {
+	if( VGui_IsHostStarted( )) return;
 	if( !gameui.hInstance ) return;
 	gameui.dllFuncs.pfnCharEvent( key );
 }
 
 qboolean UI_MouseInRect( void )
 {
+	if( VGui_IsHostStarted( )) return 1;
 	if( !gameui.hInstance ) return 1;
 	return gameui.dllFuncs.pfnMouseInRect();
 }
 
 qboolean UI_IsVisible( void )
 {
+	if( VGui_IsHostStarted( ))
+		return VGui_IsGameUIActive();
 	if( !gameui.hInstance ) return 0;
 	return gameui.dllFuncs.pfnIsVisible();
 }
@@ -233,6 +244,10 @@ show message box
 */
 qboolean UI_ShowMessageBox( const char *text )
 {
+	// The stock libmenu message box is not drawn while NextClient GameUI owns
+	// the menu; let callers fall back to the console/log path instead.
+	if( VGui_IsHostStarted( ))
+		return false;
 	if( gameui.dllFuncs2.pfnShowMessageBox )
 	{
 		gameui.dllFuncs2.pfnShowMessageBox( text );

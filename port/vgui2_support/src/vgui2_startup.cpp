@@ -10,7 +10,9 @@
  * Everything else stays hidden (-fvisibility=hidden).
  */
 #include <stddef.h>
+#include <stdarg.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "host_runtime.h"
@@ -47,7 +49,17 @@ extern "C" NK_EXPORT void InitAPI( legacy_vguiapi_t *api )
 
 static void HostConsolePrintf( const char *fmt, ... )
 {
-	(void)fmt;
+	if( !g_host.gameConsole || !g_host.gameConsoleInitialized )
+		return;
+	if( !fmt )
+		return;
+
+	char buf[1024];
+	va_list ap;
+	va_start( ap, fmt );
+	vsnprintf( buf, sizeof( buf ), fmt, ap );
+	va_end( ap );
+	g_host.gameConsole->Printf( "%s", buf );
 }
 
 extern "C" NK_EXPORT void InitAPIEx( vgui2_host_api_t *api )
@@ -91,6 +103,7 @@ extern "C" NK_EXPORT void InitAPIEx( vgui2_host_api_t *api )
 		if( g_host.gameUI && g_host.gameUIStarted )
 			g_host.gameUI->LoadingFinished( type, name );
 	};
+	api->IsStarted = []() -> int { return g_host.started ? 1 : 0; };
 }
 
 extern "C" NK_EXPORT void *Vgui2_NextEngineMiniFactory( const char *name, int *returnCode )

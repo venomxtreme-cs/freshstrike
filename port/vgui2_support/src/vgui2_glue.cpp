@@ -2,6 +2,7 @@
 #include "host_surface.h"
 
 #include <dlfcn.h>
+#include <link.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,6 +34,51 @@ void *HostSurface_GetSingleton( void )
 	return g_hostSurface;
 }
 
+struct LoadedLookup
+{
+	const char *soname;
+	char path[1024];
+};
+
+static int FindLoadedLibraryCb( struct dl_phdr_info *info, size_t size, void *data )
+{
+	LoadedLookup *lookup = (LoadedLookup *)data;
+	(void)size;
+
+	if( !info->dlpi_name || !*info->dlpi_name )
+		return 0;
+	const char *base = strrchr( info->dlpi_name, '/' );
+	base = base ? base + 1 : info->dlpi_name;
+	if( strcmp( base, lookup->soname ) == 0 )
+	{
+		snprintf( lookup->path, sizeof( lookup->path ), "%s", info->dlpi_name );
+		return 1;
+	}
+	return 0;
+}
+
+/* dlopen a library that the engine (or another module) already mapped, using
+ * the full path reported by the dynamic linker.  Needed on Android for
+ * libfilesystem_stdio.so, which lives in the engine APK's lib dir rather than
+ * the game APK's lib dir where XASH3D_GAMELIBDIR points. */
+static void *LoadAlreadyLoaded( const char *soname, bool global )
+{
+	LoadedLookup lookup;
+	lookup.soname = soname;
+	lookup.path[0] = '\0';
+	dl_iterate_phdr( FindLoadedLibraryCb, &lookup );
+	if( !lookup.path[0] )
+		return nullptr;
+
+	int flags = RTLD_NOW | ( global ? RTLD_GLOBAL : RTLD_LOCAL );
+	void *h = dlopen( lookup.path, flags );
+	if( h )
+		NkLog( "dlopen ok (loaded): %s", lookup.path );
+	else
+		NkLog( "dlopen failed (loaded): %s: %s", lookup.path, dlerror() );
+	return h;
+}
+
 static void *LoadFromGameDir( const char *soname, bool global )
 {
 	const char *dir = getenv( "XASH3D_GAMELIBDIR" );
@@ -50,8 +96,19 @@ static void *LoadFromGameDir( const char *soname, bool global )
 		}
 		NkLog( "dlopen failed: %s: %s", path, dlerror() );
 	}
-	void *h = dlopen( soname, flags );
-	if( !h )
+	else
+	{
+		NkLog( "XASH3D_GAMELIBDIR is empty, cannot resolve %s from game dir", soname );
+	}
+
+	void *h = LoadAlreadyLoaded( soname, global );
+	if( h )
+		return h;
+
+	h = dlopen( soname, flags );
+	if( h )
+		NkLog( "dlopen ok (soname): %s", soname );
+	else
 		NkLog( "dlopen failed: %s: %s", soname, dlerror() );
 	return h;
 }
@@ -60,11 +117,16 @@ static void NkPreload( const char *soname )
 {
 	const char *dir = getenv( "XASH3D_GAMELIBDIR" );
 	if( !dir || !*dir )
+	{
+		NkLog( "preload skipped: XASH3D_GAMELIBDIR empty (%s)", soname );
 		return;
+	}
 	char path[1024];
 	snprintf( path, sizeof( path ), "%s/%s", dir, soname );
-	if( !dlopen( path, RTLD_NOW | RTLD_GLOBAL ))
-		NkLog( "preload %s failed: %s", path, dlerror() );
+	if( dlopen( path, RTLD_NOW | RTLD_GLOBAL ))
+		NkLog( "preload ok: %s", path );
+	else
+		NkLog( "preload failed: %s: %s", path, dlerror() );
 }
 
 static void *TryFactories( const char *version )
@@ -243,7 +305,10 @@ static void HostStartupImpl( const char *clientlib, int width, int height )
 	g_host.height = height;
 	g_host.clientlib = clientlib;
 
-	NkLog( "HostStartupImpl: clientlib=%s %dx%d", clientlib ? clientlib : "(null)", width, height );
+	NkLog( "HostStartupImpl: clientlib=%s %dx%d engfuncs=%p", clientlib ? clientlib : "(null)", width, height,
+		(void *)g_host.engfuncs );
+	NkLog( "HostStartupImpl: XASH3D_GAMELIBDIR=%s", getenv( "XASH3D_GAMELIBDIR" ) ? getenv( "XASH3D_GAMELIBDIR" ) : "(unset)" );
+	NkLog( "HostStartupImpl: haveDrawApi=%d", g_host.haveDrawApi ? 1 : 0 );
 
 	NkPreload( "libtier0.so" );
 	NkPreload( "libvstdlib.so" );
@@ -262,24 +327,34 @@ static void HostStartupImpl( const char *clientlib, int width, int height )
 		NkLog( "HostStartupImpl: filesystem has no CreateInterface" );
 		return;
 	}
+	NkLog( "HostStartupImpl: filesystem handle=%p factory=%p", g_host.modFilesystem, (void *)fsFactory );
 
 	g_host.modVgui2 = LoadFromGameDir( "libvgui2.so", true );
 	if( !g_host.modVgui2 )
+	{
+		NkLog( "HostStartupImpl: missing libvgui2.so" );
 		return;
+	}
 	g_kvDeleteThis = ( void (*)( KeyValues * ))dlsym( g_host.modVgui2, "_ZN9KeyValues10deleteThisEv" );
 	if( !g_kvDeleteThis )
 		g_kvDeleteThis = ( void (*)( KeyValues * ))dlsym( RTLD_DEFAULT, "_ZN9KeyValues10deleteThisEv" );
+	NkLog( "HostStartupImpl: vgui2 handle=%p KeyValues::deleteThis=%p", g_host.modVgui2, (void *)g_kvDeleteThis );
 	CreateInterfaceFn vgui2Factory = (CreateInterfaceFn)dlsym( g_host.modVgui2, "CreateInterface" );
 	if( !vgui2Factory )
 	{
 		NkLog( "HostStartupImpl: libvgui2 has no CreateInterface" );
 		return;
 	}
+	NkLog( "HostStartupImpl: vgui2 factory=%p", (void *)vgui2Factory );
 
 	g_host.modGameUI = LoadFromGameDir( "libGameUI.so", true );
 	if( !g_host.modGameUI )
+	{
+		NkLog( "HostStartupImpl: missing libGameUI.so" );
 		return;
+	}
 	CreateInterfaceFn gameUIFactory = (CreateInterfaceFn)dlsym( g_host.modGameUI, "CreateInterface" );
+	NkLog( "HostStartupImpl: gameUI handle=%p local factory=%p", g_host.modGameUI, (void *)gameUIFactory );
 	if( !gameUIFactory )
 	{
 		/*
@@ -312,7 +387,8 @@ static void HostStartupImpl( const char *clientlib, int width, int height )
 
 	if( !g_host.ivgui || !g_host.ipanel || !g_host.surface || !g_hostSurface )
 	{
-		NkLog( "HostStartupImpl: essential interfaces missing" );
+		NkLog( "HostStartupImpl: essential interfaces missing (ivgui=%p ipanel=%p surface=%p hostSurface=%p)",
+			(void *)g_host.ivgui, (void *)g_host.ipanel, (void *)g_host.surface, (void *)g_hostSurface );
 		return;
 	}
 
@@ -322,12 +398,16 @@ static void HostStartupImpl( const char *clientlib, int width, int height )
 	g_factories[3] = gameUIFactory;
 	g_factoryCount = 4;
 
+	NkLog( "HostStartupImpl: calling IVGui::Init" );
 	if( !g_host.ivgui->Init( g_factories, g_factoryCount ))
 		NkLog( "HostStartupImpl: IVGui::Init returned false" );
+	NkLog( "HostStartupImpl: IVGui::Init done" );
 
 	g_host.rootPanel = HostCreateRootPanel( "RootPanel" );
 	g_host.gameUIPanel = HostCreateRootPanel( "GameUIPanel" );
 	g_host.clientPanel = HostCreateRootPanel( "ClientPanel" );
+	NkLog( "HostStartupImpl: panels root=%u gameUI=%u client=%u", (unsigned)g_host.rootPanel,
+		(unsigned)g_host.gameUIPanel, (unsigned)g_host.clientPanel );
 
 	g_host.ipanel->SetParent( g_host.gameUIPanel, g_host.rootPanel );
 	g_host.ipanel->SetParent( g_host.clientPanel, g_host.rootPanel );
@@ -341,25 +421,38 @@ static void HostStartupImpl( const char *clientlib, int width, int height )
 	g_hostSurface->Init( g_host.rootPanel );
 	g_hostSurface->SetLanguage( "english" );
 	g_hostSurface->CalculateMouseVisible();
+	NkLog( "HostStartupImpl: surface initialized" );
 
 	g_host.ivgui->Start();
 	g_host.ivgui->SetSleep( false );
+	NkLog( "HostStartupImpl: ivgui started" );
 
 	if( g_host.gameUI )
 	{
+		NkLog( "HostStartupImpl: GameUI::Initialize" );
 		g_host.gameUI->Initialize( g_factories, g_factoryCount );
+		NkLog( "HostStartupImpl: GameUI::Initialize done, engfuncs=%p", (void *)g_host.engfuncs );
 		if( g_host.engfuncs )
 		{
+			NkLog( "HostStartupImpl: GameUI::Start" );
 			g_host.gameUI->Start( g_host.engfuncs, 0, nullptr );
 			g_host.gameUIStarted = true;
+			NkLog( "HostStartupImpl: GameUI::Start done" );
 		}
+	}
+	else
+	{
+		NkLog( "HostStartupImpl: no GameUI interface" );
 	}
 
 	g_host.gameConsole = gameUIFactory ? (IGameConsole *)gameUIFactory( "GameConsole003", nullptr ) : nullptr;
+	if( !g_host.gameConsole )
+		g_host.gameConsole = (IGameConsole *)TryFactories( "GameConsole003" );
 	if( g_host.gameConsole && g_host.engfuncs )
 	{
 		g_host.gameConsole->Initialize();
 		g_host.gameConsoleInitialized = true;
+		NkLog( "HostStartupImpl: game console initialized" );
 	}
 
 	g_host.started = true;
@@ -368,13 +461,14 @@ static void HostStartupImpl( const char *clientlib, int width, int height )
 	if( g_host.gameUIStarted )
 		HostActivateGameUI();
 
-	NkLog( "HostStartupImpl: started ok (gameUI=%p gameConsole=%p)",
-		(void *)g_host.gameUI, (void *)g_host.gameConsole );
+	NkLog( "HostStartupImpl: started ok (gameUI=%p gameConsole=%p active=%d)",
+		(void *)g_host.gameUI, (void *)g_host.gameConsole, HostIsGameUIActive( ));
 }
 
 void HostStartupLibrary( const char *clientlib, int width, int height, void *engfuncs )
 {
 	g_host.engfuncs = (goldsrc::cl_enginefunc_t *)engfuncs;
+	NkLogSetEngine( engfuncs );
 	HostStartupImpl( clientlib, width, height );
 }
 

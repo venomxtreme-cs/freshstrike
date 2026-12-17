@@ -4,7 +4,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include <goldsrc/client_api.h>
+
 static FILE *g_log;
+static goldsrc::cl_enginefunc_t *g_logEngfuncs;
+
+void NkLogSetEngine( void *engfuncs )
+{
+	g_logEngfuncs = (goldsrc::cl_enginefunc_t *)engfuncs;
+}
 
 void NkLogOpen( void )
 {
@@ -29,13 +37,19 @@ void NkLogOpen( void )
 
 void NkLog( const char *fmt, ... )
 {
-	if( !g_log )
-		return;
-
+	char buf[1024];
 	va_list ap;
+
 	va_start( ap, fmt );
-	vfprintf( g_log, fmt, ap );
+	vsnprintf( buf, sizeof( buf ), fmt, ap );
 	va_end( ap );
-	fputc( '\n', g_log );
-	fflush( g_log );
+
+	if( g_log )
+	{
+		fprintf( g_log, "%s\n", buf );
+		fflush( g_log );
+	}
+
+	if( g_logEngfuncs && g_logEngfuncs->Con_Printf )
+		g_logEngfuncs->Con_Printf( "[GameUI] %s\n", buf );
 }

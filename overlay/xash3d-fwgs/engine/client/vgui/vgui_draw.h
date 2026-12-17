@@ -39,5 +39,6 @@ void VGui_UpdateInternalCursorState( VGUI_DefaultCursor cursorType );
 void VGui_ActivateGameUI( void );
 void VGui_HideGameUI( void );
 qboolean VGui_IsGameUIActive( void );
+qboolean VGui_IsHostStarted( void );
 
 #endif // VGUI_DRAW_H

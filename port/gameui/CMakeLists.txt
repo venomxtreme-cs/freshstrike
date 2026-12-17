@@ -42,6 +42,12 @@ if(NOT EXISTS "${NCL_SDK_STAGE}/.overlay_applied")
     file(REMOVE_RECURSE "${NCL_SDK_STAGE}")
     file(COPY "${NCL_SDK_SOURCE_ROOT}/" DESTINATION "${NCL_SDK_STAGE}")
 endif()
+# The upstream lib/ directory only holds prebuilt 32-bit x86 Linux libraries
+# (libtier0.so, libvstdlib.so, libsteam_api.so, libcef.lib). Android uses the
+# port/shims tier0/vstdlib/steam_api targets instead; keeping the staged copy
+# around makes recursive *.so collection pick wrong-architecture files and
+# shadow the real Android builds.
+file(REMOVE_RECURSE "${NCL_SDK_STAGE}/lib")
 file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/sdk_overlay/" DESTINATION "${NCL_SDK_STAGE}")
 file(TOUCH "${NCL_SDK_STAGE}/.overlay_applied")
 set(NCL_SDK_ROOT "${NCL_SDK_STAGE}")
