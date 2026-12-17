@@ -599,6 +599,10 @@ void HostSurface::DrawSetTextureFile( int id, const char *filename, int hardware
 {
 	(void)hardwareFilter; (void)forceReload;
 
+	char nameBuf[512];
+	snprintf( nameBuf, sizeof( nameBuf ), "%s", filename ? filename : "(null)" );
+	filename = nameBuf;
+
 	_texFileAttempts++;
 	bool doLog = ( _texFileLogCount < 80 );
 

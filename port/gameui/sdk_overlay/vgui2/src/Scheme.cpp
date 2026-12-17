@@ -340,6 +340,8 @@ HScheme CSchemeManager::LoadSchemeFromFileEx(VPANEL sizingPanel, const char* fil
 {
     // Look to see if we've already got this scheme...
     HScheme hScheme = FindLoadedScheme(fileName);
+    Msg("scheme-debug: LoadSchemeFromFileEx '%s' tag='%s' existing=%lu\n",
+        fileName ? fileName : "(null)", tag ? tag : "(null)", (unsigned long)hScheme);
     if (hScheme != 0)
     {
         CScheme* pScheme = static_cast<CScheme*>(GetIScheme(hScheme));
@@ -355,13 +357,16 @@ HScheme CSchemeManager::LoadSchemeFromFileEx(VPANEL sizingPanel, const char* fil
 
     // look first in skins directory
     bool result = data->LoadFromFile(g_pFullFileSystem, fileName, "SKIN");
+    Msg("scheme-debug: '%s' load SKIN -> %d\n", fileName, result ? 1 : 0);
     if (!result)
     {
         result = data->LoadFromFile(g_pFullFileSystem, fileName, "GAME");
+        Msg("scheme-debug: '%s' load GAME -> %d\n", fileName, result ? 1 : 0);
         if (!result)
         {
             // look in any directory
             result = data->LoadFromFile(g_pFullFileSystem, fileName, NULL);
+            Msg("scheme-debug: '%s' load NULL -> %d\n", fileName, result ? 1 : 0);
         }
     }
 
@@ -370,6 +375,15 @@ HScheme CSchemeManager::LoadSchemeFromFileEx(VPANEL sizingPanel, const char* fil
         data->deleteThis();
         return 0;
     }
+
+    int topKeys = 0;
+    for (KeyValues* k = data->GetFirstSubKey(); k; k = k->GetNextKey())
+    {
+        topKeys++;
+        if (topKeys <= 8)
+            Msg("scheme-debug: '%s' topkey '%s'\n", fileName, k->GetName());
+    }
+    Msg("scheme-debug: '%s' top keys=%d\n", fileName, topKeys);
 
     CScheme* newScheme = new CScheme();
     newScheme->LoadFromFile(sizingPanel, fileName, tag, data);
@@ -545,6 +559,8 @@ SchemeEntryTranslation_t g_SchemeTranslation[] =
 void CScheme::LoadFromFile(VPANEL sizingPanel, const char* inFilename, const char* inTag, KeyValues* inKeys)
 {
     Q_strncpy(fileName, inFilename, sizeof(fileName));
+    Msg("scheme-debug: CScheme::LoadFromFile '%s' tag='%s' keys=%p\n",
+        inFilename ? inFilename : "(null)", inTag ? inTag : "(null)", (void*)inKeys);
 
     m_SizingPanel = sizingPanel;
 
@@ -598,6 +614,13 @@ void CScheme::LoadFromFile(VPANEL sizingPanel, const char* inFilename, const cha
 //-----------------------------------------------------------------------------
 void CScheme::LoadFonts()
 {
+    KeyValues* fontsKey = m_pData->FindKey("Fonts", true);
+    int fontEntries = 0;
+    for (KeyValues* k = fontsKey->GetFirstSubKey(); k; k = k->GetNextKey())
+        fontEntries++;
+    Msg("scheme-debug: LoadFonts '%s' tag='%s' fontsKey=%p entries=%d\n",
+        fileName, tag, (void*)fontsKey, fontEntries);
+
     // add our custom fonts
     for (KeyValues* kv = m_pData->FindKey("CustomFontFiles", true)->GetFirstSubKey(); kv != NULL; kv = kv->GetNextKey())
     {
@@ -617,6 +640,8 @@ void CScheme::LoadFonts()
             bool proportionalFont = static_cast<bool>(i);
             const char* fontName = GetMungedFontName(kv->GetName(), tag, proportionalFont); // first time it adds a normal font, and then a proportional one
             HFont font = g_pSurfaceNext->CreateFont();
+            Msg("scheme-debug: LoadFonts entry '%s' prop=%d munged='%s' font=%lu\n",
+                kv->GetName(), i, fontName, (unsigned long)font);
             int j = m_FontAliases.AddToTail();
             m_FontAliases[j]._fontName = fontName;
             m_FontAliases[j]._trueFontName = kv->GetName();
@@ -940,6 +965,8 @@ int CSchemeManager::GetProportionalNormalizedValue(int scaledValue)
 HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char* pathID, const char* tag)
 {
     constexpr int SCHEME_VERSION = 2;
+    Msg("scheme-debug: LoadSchemeFromFilePath '%s' pathID='%s'\n",
+        fileName ? fileName : "(null)", pathID ? pathID : "(null)");
 
     char fileNameComp[256];
     snprintf(fileNameComp, sizeof(fileNameComp), "%s.i", fileName);
@@ -951,7 +978,9 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
     bool bNeedRecompile = false;
     KeyValues* compiled = new KeyValues("Scheme");
 
-    if (compiled->LoadFromFile(g_pFullFileSystem, fileNameComp, pathID))
+    bool compiledLoaded = compiled->LoadFromFile(g_pFullFileSystem, fileNameComp, pathID);
+    Msg("scheme-debug: compiled '%s' load=%d\n", fileNameComp, compiledLoaded ? 1 : 0);
+    if (compiledLoaded)
     {
         // Check modification date and version
         int modDate = compiled->GetInt("OrigModDate");
@@ -997,6 +1026,7 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
         std::set<std::string> includeList;
 
         bool loaded = orig->LoadFromFile(g_pFullFileSystem, fileName, pathID, &includeList);
+        Msg("scheme-debug: raw '%s' pathID load=%d\n", fileName, loaded ? 1 : 0);
 
         if (!loaded && pathID)
         {
@@ -1004,6 +1034,7 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
             // every path id; retry through the regular search paths.
             includeList.clear();
             loaded = orig->LoadFromFile(g_pFullFileSystem, fileName, nullptr, &includeList);
+            Msg("scheme-debug: raw '%s' null load=%d\n", fileName, loaded ? 1 : 0);
         }
 
         if (loaded)
@@ -1032,10 +1063,12 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
             char dir[256];
             V_ExtractFilePath(fileName, dir, sizeof(dir));
             g_pFullFileSystem->CreateDirHierarchy(dir, pathID);
-            orig->SaveToFile(g_pFullFileSystem, fileNameComp, pathID);
+            bool saved = orig->SaveToFile(g_pFullFileSystem, fileNameComp, pathID);
+            Msg("scheme-debug: SaveToFile '%s' -> %d\n", fileNameComp, saved ? 1 : 0);
         }
         else
         {
+            Msg("scheme-debug: raw '%s' failed\n", fileName);
             Error(_T("LoadSchemeFromFile: Failed to open '%s'\n"), fileName);
             return NULL_HANDLE;
         }
@@ -1043,12 +1076,14 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
 
     // Load compiled file
     HScheme scheme = LoadSchemeFromFile(fileNameComp, tag);
+    Msg("scheme-debug: compiled scheme handle=%lu\n", (unsigned long)scheme);
 
     if (!scheme)
     {
         // The compiled cache is an optimisation; when it cannot be written or
         // found, load the raw scheme resource directly.
         scheme = LoadSchemeFromFile(fileName, tag);
+        Msg("scheme-debug: raw scheme handle=%lu\n", (unsigned long)scheme);
     }
 
     return scheme;
@@ -1233,8 +1268,18 @@ char const* CScheme::GetFontName(const HFont& font)
 //-----------------------------------------------------------------------------
 HFont CScheme::GetFont(const char* fontName, bool proportional)
 {
+    const char* munged = GetMungedFontName(fontName, tag, proportional);
+    HFont result = FindFontInAliasList(munged);
+    static int s_getFontLogs = 0;
+    if (s_getFontLogs < 24)
+    {
+        s_getFontLogs++;
+        Msg("scheme-debug: GetFont '%s' prop=%d tag='%s' munged='%s' -> %lu (aliases=%d)\n",
+            fontName ? fontName : "(null)", proportional ? 1 : 0, tag, munged,
+            (unsigned long)result, m_FontAliases.Count());
+    }
     // First look in the list of aliases...
-    return FindFontInAliasList(GetMungedFontName(fontName, tag, proportional));
+    return result;
 }
 
 //-----------------------------------------------------------------------------
