@@ -577,6 +577,7 @@ jobs:
             reqs="$reqs --require lib/${abi}/libGameUI.so --require lib/${abi}/libvgui2.so --require lib/${abi}/libsteam_api.so"
           done
           reqs="$reqs --require assets/resource/nextclient_english.txt --require assets/Resource/nextclient_english.txt"
+          reqs="$reqs --require assets/resource/nextclient_fallback_english.txt --require assets/Resource/nextclient_fallback_english.txt"
           reqs="$reqs --require assets/platform/defaults/MasterServer.vdf --require assets/gfx/vgui2/800corner1.tga"
           reqs="$reqs --require assets/Resource/GameMenu.res"
           python3 tools/ci/apk_manifest.py "$apk" $reqs

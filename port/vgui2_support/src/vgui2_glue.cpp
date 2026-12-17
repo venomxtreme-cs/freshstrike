@@ -16,6 +16,7 @@
 HostRuntime g_host;
 
 static HostSurface *g_hostSurface;
+static bool g_drawInitialized;
 static CreateInterfaceFn g_factories[4];
 static int g_factoryCount;
 static void (*g_kvDeleteThis)( KeyValues * );
@@ -285,6 +286,11 @@ void HostShutdown( void )
 		g_host.ivgui->Stop();
 		g_host.ivgui->Shutdown();
 	}
+	if( g_drawInitialized && g_host.haveDrawApi && g_host.drawApi.DrawShutdown )
+	{
+		g_host.drawApi.DrawShutdown();
+		g_drawInitialized = false;
+	}
 	g_host.started = false;
 	g_host.gameUI = nullptr;
 	g_host.gameConsole = nullptr;
@@ -309,6 +315,16 @@ static void HostStartupImpl( const char *clientlib, int width, int height )
 		(void *)g_host.engfuncs );
 	NkLog( "HostStartupImpl: XASH3D_GAMELIBDIR=%s", getenv( "XASH3D_GAMELIBDIR" ) ? getenv( "XASH3D_GAMELIBDIR" ) : "(unset)" );
 	NkLog( "HostStartupImpl: haveDrawApi=%d", g_host.haveDrawApi ? 1 : 0 );
+
+	// Stock vgui2_support calls g_api->DrawInit() before creating panels.
+	// The typed host bypasses that path, so initialize the engine's VGUI
+	// texture pool here or VGUI_GenerateTexture() hits a NULL pool.
+	if( g_host.haveDrawApi && g_host.drawApi.DrawInit )
+	{
+		g_host.drawApi.DrawInit();
+		g_drawInitialized = true;
+		NkLog( "HostStartupImpl: draw API initialized" );
+	}
 
 	NkPreload( "libtier0.so" );
 	NkPreload( "libvstdlib.so" );
