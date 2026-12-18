@@ -25,11 +25,16 @@ Key points:
   the source-engine headers no longer export with the GoldSrc signatures (`GetCommandLine`
   and the `long`-based `ThreadInterlockedIncrement/Decrement/Exchange/ExchangeAdd/
   CompareExchange`; on 32-bit ABIs also the C-linkage pointer interlocked variants, which
-  LP64 gets directly from source-engine).
+  LP64 gets directly from source-engine). Its link uses `-Wl,--exclude-libs,ALL`, so the
+  static libc++/libc++abi/compiler-rt runtime pulled in by `-static-libstdc++` stays
+  internal to tier0 instead of preempting libvstdlib's exported C++ ABI.
 - `libvstdlib.so` is compiled from source-engine `vstdlib/*.cpp` plus
   `public/tier0/memoverride.cpp` (with upstream's non-Windows
   `NO_MEMOVERRIDE_NEW_DELETE=1`, so the statically linked libc++abi supplies operator
-  new/delete), linked with a private hidden `se_tier1` static archive.
+  new/delete), linked with a private hidden `se_tier1` static archive. The old-ABI
+  accessors and a small exported keep-alive reference (`__vstdlib_runtime_symbols`) pull
+  and export the static libc++abi/compiler-rt symbols (`__dynamic_cast`,
+  `__emutls_get_address`, `_Z*`, `__cxa*`, `__gxx*`) through `vstdlib.map`.
   Source-engine's modern `ICommandLine` has 15 vtable slots and its `IKeyValuesSystem` has
   11; NextClient's prebuilt libraries expect the old 12-slot and 7-slot layouts.
   `vstdlib_compat.cpp` exports `CommandLine()` (forwarding to tier0's `CommandLine_Tier0()`)

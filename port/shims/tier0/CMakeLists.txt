@@ -98,6 +98,14 @@ set_target_properties(tier0 PROPERTIES
 )
 
 # -static-libstdc++ maps to the static libc++ runtime on the NDK, so
-# libtier0.so stays self-contained like the reference library.
-target_link_options(tier0 PRIVATE -static-libstdc++)
+# libtier0.so stays self-contained like the reference library. Excluding every
+# static archive (libc++_static, libc++abi, compiler-rt builtins, libunwind)
+# keeps those runtime symbols internal to tier0; libvstdlib.so is the library
+# that exports the static C++ ABI for the NCL modules (as in the reference APK).
+# Otherwise tier0's copies of __dynamic_cast/__emutls_get_address/_Znwm...
+# would preempt libvstdlib's definitions and break its version script.
+target_link_options(tier0 PRIVATE
+    -static-libstdc++
+    -Wl,--exclude-libs,ALL
+)
 target_link_libraries(tier0 PRIVATE dl m log)
