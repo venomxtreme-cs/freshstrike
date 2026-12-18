@@ -13,14 +13,19 @@
 #include <map>
 #include <string>
 
+class HostFontRenderer;
+
 class HostSurface : public vgui2::ISurfaceNext
 {
 public:
 	HostSurface();
+	~HostSurface();
 
 	void Init( vgui2::VPANEL embeddedPanel );
 	void SetScreenBounds( int x, int y, int wide, int tall );
 	void SetScreenInfo( const goldsrc::SCREENINFO *info );
+	void GetLogicalScreenSize( int &wide, int &tall ) const;
+	float GetUiScale() const { return _uiScale; }
 
 	/* diagnostics used by HostPaint (rate-limited) */
 	void LogPaintDiag( int paintCall );
@@ -153,11 +158,13 @@ private:
 
 	void SetupPaintState( const PaintState &state );
 	void InitVertex( vpoint_t &vertex, int x, int y, float u, float v );
+	void EmitQuad( const vpoint_t &ul, const vpoint_t &lr );
 	bool ClipRect( const vpoint_t &inUL, const vpoint_t &inLR, vpoint_t *outUL, vpoint_t *outLR );
 	void InternalSchemeSettingsTraverse( vgui2::VPANEL panel, bool force );
 	void InternalThinkTraverse( vgui2::VPANEL panel );
 	void InternalSolveTraverse( vgui2::VPANEL panel );
 	void LogPanelNode( vgui2::VPANEL panel, int depth, int &budget );
+	void LogUiSummary( int paintCall );
 
 	struct FontRecord
 	{
@@ -168,8 +175,13 @@ private:
 		bool hasGlyph;
 	};
 
-	int FontTallFor( vgui2::HFont font ) const;
-	int CharWidthFor( vgui2::HFont font, int ch ) const;
+	int FontTallFor( vgui2::HFont font );
+	int CharWidthFor( vgui2::HFont font, int ch );
+	bool TtfReady();
+	int FaceForFontName( const char *name ) const;
+	int FontPixelHeight( vgui2::HFont font );
+	int TtfAdvanceLogical( vgui2::HFont font, uint32_t cp );
+	void DrawTtfGlyph( wchar_t wch, bool advance );
 
 	vgui2::VPANEL _embeddedPanel;
 	std::vector<PaintState> _paintStack;
@@ -220,6 +232,14 @@ private:
 	int _loggedScreenW;
 	int _loggedScreenH;
 	int _loggedCharH;
+
+	/* logical UI scaling: VGUI works in a 660-unit-tall logical space that is
+	 * multiplied by _uiScale when emitting quads; input is divided by it. */
+	float _uiScale;
+	int _logicalWidth;
+	int _logicalHeight;
+	HostFontRenderer *_fontRenderer;
+	bool _ttfLogged;
 };
 
 #endif /* FRESHSTRIKE_HOST_SURFACE_H */

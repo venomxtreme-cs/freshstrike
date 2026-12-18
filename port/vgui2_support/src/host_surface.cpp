@@ -1,4 +1,5 @@
 #include "host_surface.h"
+#include "host_font.h"
 
 #include <algorithm>
 #include <math.h>
@@ -78,6 +79,18 @@ HostSurface::HostSurface()
 	_loggedScreenW = -1;
 	_loggedScreenH = -1;
 	_loggedCharH = -1;
+
+	_uiScale = 1.0f;
+	_logicalWidth = 0;
+	_logicalHeight = 0;
+	_fontRenderer = new HostFontRenderer();
+	_ttfLogged = false;
+}
+
+HostSurface::~HostSurface()
+{
+	delete _fontRenderer;
+	_fontRenderer = nullptr;
 }
 
 HostSurface *HostSurface_Create( void )
@@ -94,14 +107,21 @@ void HostSurface::Init( VPANEL embeddedPanel )
 		info.iSize = sizeof( info );
 		g_host.engfuncs->pfnGetScreenInfo( &info );
 		SetScreenInfo( &info );
-		SetScreenBounds( 0, 0, info.iWidth, info.iHeight );
+		if( _logicalWidth <= 0 || _logicalHeight <= 0 )
+			SetScreenInfo( nullptr );
 	}
 	else
 	{
-		SetScreenBounds( 0, 0, g_host.width, g_host.height );
 		_screeninfo.iWidth = g_host.width;
 		_screeninfo.iHeight = g_host.height;
+		SetScreenInfo( &_screeninfo );
 	}
+
+	if( _logicalWidth > 0 && _logicalHeight > 0 )
+		SetScreenBounds( 0, 0, _logicalWidth, _logicalHeight );
+	else
+		SetScreenBounds( 0, 0, g_host.width, g_host.height );
+
 	SetEmbeddedPanel( embeddedPanel );
 }
 
@@ -113,24 +133,80 @@ void HostSurface::SetScreenBounds( int x, int y, int wide, int tall )
 	_surfaceBounds[3] = tall;
 }
 
+void HostSurface::GetLogicalScreenSize( int &wide, int &tall ) const
+{
+	wide = _logicalWidth;
+	tall = _logicalHeight;
+	if( wide <= 0 || tall <= 0 )
+	{
+		wide = _screeninfo.iWidth > 0 ? _screeninfo.iWidth : g_host.width;
+		tall = _screeninfo.iHeight > 0 ? _screeninfo.iHeight : g_host.height;
+	}
+}
+
 void HostSurface::SetScreenInfo( const goldsrc::SCREENINFO *scrinfo )
 {
-	if( !scrinfo )
-		return;
-	size_t n = ( size_t )scrinfo->iSize;
-	if( n == 0 || n > sizeof( _screeninfo ))
-		n = sizeof( _screeninfo );
-	memcpy( &_screeninfo, scrinfo, n );
+	if( scrinfo && scrinfo != &_screeninfo )
+	{
+		size_t n = (size_t)scrinfo->iSize;
+		if( n == 0 || n > sizeof( _screeninfo ))
+			n = sizeof( _screeninfo );
+		memcpy( &_screeninfo, scrinfo, n );
+	}
+
+	int physW = _screeninfo.iWidth;
+	int physH = _screeninfo.iHeight;
+	if( physW <= 0 || physH <= 0 )
+	{
+		physW = g_host.width;
+		physH = g_host.height;
+		if( physW > 0 && _screeninfo.iWidth <= 0 )
+			_screeninfo.iWidth = physW;
+		if( physH > 0 && _screeninfo.iHeight <= 0 )
+			_screeninfo.iHeight = physH;
+	}
+
+	if( physW > 0 && physH > 0 )
+	{
+		float newScale = (float)physH / 660.0f;
+		if( newScale < 0.25f )
+			newScale = 1.0f;
+
+		int logW = (int)lround((float)physW / newScale );
+		int logH = (int)lround((float)physH / newScale );
+		if( logW < 1 ) logW = 1;
+		if( logH < 1 ) logH = 1;
+
+		bool changed = ( logW != _logicalWidth || logH != _logicalHeight ||
+			fabsf( newScale - _uiScale ) > 0.0001f );
+		_uiScale = newScale;
+		_logicalWidth = logW;
+		_logicalHeight = logH;
+		if( _fontRenderer )
+			_fontRenderer->Reset( _uiScale );
+
+		/* Keep the shared metrics in sync for input and glue code. */
+		g_host.uiScale = _uiScale;
+		g_host.logicalWidth = _logicalWidth;
+		g_host.logicalHeight = _logicalHeight;
+
+		if( changed )
+		{
+			_loggedScreenW = -1;
+			_loggedScreenH = -1;
+			_loggedCharH = -1;
+		}
+	}
 
 	if( _screeninfo.iWidth != _loggedScreenW || _screeninfo.iHeight != _loggedScreenH || _screeninfo.iCharHeight != _loggedCharH )
 	{
 		_loggedScreenW = _screeninfo.iWidth;
 		_loggedScreenH = _screeninfo.iHeight;
 		_loggedCharH = _screeninfo.iCharHeight;
-		NkLog( "screeninfo: %dx%d charH=%d wSp=%d wA=%d w0=%d flags=0x%x",
-			_screeninfo.iWidth, _screeninfo.iHeight, _screeninfo.iCharHeight,
-			_screeninfo.charWidths[' '], _screeninfo.charWidths['A'], _screeninfo.charWidths['0'],
-			_screeninfo.iFlags );
+		NkLog( "screeninfo: %dx%d logical=%dx%d scale=%.4f charH=%d wSp=%d wA=%d w0=%d flags=0x%x",
+			_screeninfo.iWidth, _screeninfo.iHeight, _logicalWidth, _logicalHeight, _uiScale,
+			_screeninfo.iCharHeight, _screeninfo.charWidths[' '], _screeninfo.charWidths['A'],
+			_screeninfo.charWidths['0'], _screeninfo.iFlags );
 	}
 }
 
@@ -212,6 +288,19 @@ void HostSurface::InitVertex( vpoint_t &vertex, int x, int y, float u, float v )
 	vertex.coord[1] = v;
 }
 
+void HostSurface::EmitQuad( const vpoint_t &ul, const vpoint_t &lr )
+{
+	if( !g_host.haveDrawApi || !g_host.drawApi.DrawQuad )
+		return;
+	vpoint_t a = ul;
+	vpoint_t b = lr;
+	a.point[0] *= _uiScale;
+	a.point[1] *= _uiScale;
+	b.point[0] *= _uiScale;
+	b.point[1] *= _uiScale;
+	g_host.drawApi.DrawQuad( &a, &b );
+}
+
 bool HostSurface::ClipRect( const vpoint_t &inUL, const vpoint_t &inLR, vpoint_t *pOutUL, vpoint_t *pOutLR )
 {
 	if( _scissorLeft > inUL.point[0] )
@@ -285,8 +374,7 @@ void HostSurface::DrawFilledRect( int x0, int y0, int x1, int y1 )
 		g_host.drawApi.SetupDrawingRect( _drawColor );
 	if( g_host.drawApi.EnableTexture )
 		g_host.drawApi.EnableTexture( false );
-	if( g_host.drawApi.DrawQuad )
-		g_host.drawApi.DrawQuad( &clipped[0], &clipped[1] );
+	EmitQuad( clipped[0], clipped[1] );
 	if( g_host.drawApi.EnableTexture )
 		g_host.drawApi.EnableTexture( true );
 }
@@ -345,12 +433,45 @@ void HostSurface::DrawPrintText( const wchar_t *text, int textLen )
 {
 	if( !text || textLen <= 0 )
 		return;
+
+	// Rasterize every glyph needed by this run first, then upload the atlas once.
+	// Otherwise DrawTtfGlyph would trigger a full atlas upload for each new glyph.
+	if( TtfReady() && _fontRenderer && _drawTextColor[3] > 0 )
+	{
+		int face = HOST_FONT_FACE_SANS;
+		int weight = 400;
+		if( _currentFont > 0 && (size_t)_currentFont < _fonts.size() && _fonts[(size_t)_currentFont].hasGlyph )
+		{
+			face = FaceForFontName( _fonts[(size_t)_currentFont].name );
+			weight = _fonts[(size_t)_currentFont].weight;
+		}
+		int px = FontPixelHeight( _currentFont );
+
+		_fontRenderer->GetGlyph((HostFontFace)face, px, weight, ' ' );
+		_fontRenderer->GetGlyph((HostFontFace)face, px, weight, '?' );
+		for( int i = 0; i < textLen; ++i )
+		{
+			uint32_t cp = (uint32_t)text[i];
+			if( cp > 0x10FFFF )
+				cp = '?';
+			if( cp >= 32 && cp != 127 && cp != '\t' )
+				_fontRenderer->GetGlyph((HostFontFace)face, px, weight, cp );
+		}
+		_fontRenderer->UploadIfDirty();
+	}
+
 	for( int i = 0; i < textLen; ++i )
 		DrawUnicodeChar( text[i] );
 }
 
 void HostSurface::DrawUnicodeChar( wchar_t wch )
 {
+	if( TtfReady())
+	{
+		DrawTtfGlyph( wch, true );
+		return;
+	}
+
 	_textDrawCalls++;
 	if( !g_host.engfuncs || !g_host.engfuncs->pfnVGUI2DrawCharacterAdd )
 	{
@@ -368,6 +489,12 @@ void HostSurface::DrawUnicodeChar( wchar_t wch )
 
 void HostSurface::DrawUnicodeCharAdd( wchar_t wch )
 {
+	if( TtfReady())
+	{
+		DrawTtfGlyph( wch, false );
+		return;
+	}
+
 	_textDrawCalls++;
 	if( !g_host.engfuncs || !g_host.engfuncs->pfnVGUI2DrawCharacterAdd )
 	{
@@ -611,7 +738,7 @@ void HostSurface::DrawSetTextureFile( int id, const char *filename, int hardware
 	{
 		_texFileAttempts++;
 		_texFileFail++;
-		if( _texFileLogCount < 24 )
+		if( _texFileLogCount < 96 )
 		{
 			_texFileLogCount++;
 			NkLog( "texfile: id=%d '%s' bad-args", id, filename );
@@ -629,7 +756,7 @@ void HostSurface::DrawSetTextureFile( int id, const char *filename, int hardware
 	}
 
 	_texFileAttempts++;
-	bool doLog = ( _texFileLogCount < 24 );
+	bool doLog = ( _texFileLogCount < 96 );
 
 	if( !g_host.haveDrawApi || !g_host.drawApi.UploadTexture )
 	{
@@ -659,6 +786,7 @@ void HostSurface::DrawSetTextureFile( int id, const char *filename, int hardware
 	if( !data && !strchr( filename, '.' ))
 	{
 		snprintf( pathBuf, sizeof( pathBuf ), "%s.tga", filename );
+		length = 0;
 		data = g_host.engfuncs->COM_LoadFile( pathBuf, 0, &length );
 		if( data )
 			loadedName = pathBuf;
@@ -782,7 +910,7 @@ void HostSurface::DrawTexturedRect( int x0, int y0, int x1, int y1 )
 	if( g_host.drawApi.SetupDrawingImage )
 		g_host.drawApi.SetupDrawingImage( _drawColor );
 	_texturedRectDraws++;
-	g_host.drawApi.DrawQuad( &clipped[0], &clipped[1] );
+	EmitQuad( clipped[0], clipped[1] );
 }
 
 bool HostSurface::IsTextureIDValid( int id )
@@ -819,8 +947,13 @@ void HostSurface::UncacheUnusedMaterials()
 
 void HostSurface::GetScreenSize( int &wide, int &tall )
 {
-	wide = _screeninfo.iWidth;
-	tall = _screeninfo.iHeight;
+	wide = _logicalWidth;
+	tall = _logicalHeight;
+	if( wide <= 0 || tall <= 0 )
+	{
+		wide = _screeninfo.iWidth;
+		tall = _screeninfo.iHeight;
+	}
 }
 
 void HostSurface::SetAsTopMost( VPANEL panel, bool state )
@@ -1039,7 +1172,90 @@ bool HostSurface::AddCustomFontFile( const char *fontFileName )
 		_customFontLogCount++;
 		NkLog( "font: AddCustomFontFile '%s'", fontFileName ? fontFileName : "(null)" );
 	}
+	if( _fontRenderer && fontFileName && *fontFileName )
+		_fontRenderer->AddCustomFontFile( fontFileName );
 	return true;
+}
+
+bool HostSurface::TtfReady()
+{
+	if( !_fontRenderer )
+		return false;
+	if( !_fontRenderer->Ready())
+		return false;
+	if( !_ttfLogged )
+	{
+		_ttfLogged = true;
+		NkLog( "font: ttf renderer active (marlett=%d scale=%.4f)",
+			_fontRenderer->HasMarlett() ? 1 : 0, _uiScale );
+	}
+	return true;
+}
+
+int HostSurface::FaceForFontName( const char *name ) const
+{
+	if( name && *name )
+	{
+		char lower[64];
+		size_t n = strlen( name );
+		if( n >= sizeof( lower ))
+			n = sizeof( lower ) - 1;
+		for( size_t i = 0; i < n; ++i )
+		{
+			char c = name[i];
+			if( c >= 'A' && c <= 'Z' )
+				c = (char)( c - 'A' + 'a' );
+			lower[i] = c;
+		}
+		lower[n] = 0;
+		if( strstr( lower, "marlett" ))
+			return HOST_FONT_FACE_MARLETT;
+	}
+	return HOST_FONT_FACE_SANS;
+}
+
+int HostSurface::FontPixelHeight( HFont font )
+{
+	int tall = FontTallFor( font );
+	if( _fontRenderer )
+		return _fontRenderer->PixelHeight( tall );
+	return std::max( 1, tall );
+}
+
+int HostSurface::TtfAdvanceLogical( HFont font, uint32_t cp )
+{
+	if( !_fontRenderer || _uiScale <= 0.0001f )
+		return 0;
+	if( cp == 0 || cp == '\r' || cp == '\n' || cp > 0x10FFFF )
+		return 0;
+
+	int face = HOST_FONT_FACE_SANS;
+	int weight = 400;
+	if( font > 0 && (size_t)font < _fonts.size() && _fonts[(size_t)font].hasGlyph )
+	{
+		face = FaceForFontName( _fonts[(size_t)font].name );
+		weight = _fonts[(size_t)font].weight;
+	}
+
+	int px = FontPixelHeight( font );
+
+	if( cp == '\t' )
+	{
+		const HostFontGlyph *space = _fontRenderer->GetGlyph((HostFontFace)face, px, weight, ' ' );
+		if( space && space->advance > 0 )
+			return (int)lround((double)space->advance * 4.0 / (double)_uiScale );
+		return std::max( 1, FontTallFor( font ) / 2 ) * 4;
+	}
+	if( cp < 32 || cp == 127 )
+		return 0;
+
+	const HostFontGlyph *glyph = _fontRenderer->GetGlyph((HostFontFace)face, px, weight, cp );
+	if( !glyph )
+		return std::max( 1, FontTallFor( font ) / 2 );
+	int adv = (int)lround((double)glyph->advance / (double)_uiScale );
+	if( adv < 0 )
+		adv = 0;
+	return adv;
 }
 
 static inline int HostUtfIndex( int ch )
@@ -1051,7 +1267,7 @@ static inline int HostUtfIndex( int ch )
 	return ch;
 }
 
-int HostSurface::FontTallFor( HFont font ) const
+int HostSurface::FontTallFor( HFont font )
 {
 	int tall = 0;
 	if( font > 0 && (size_t)font < _fonts.size() )
@@ -1063,8 +1279,19 @@ int HostSurface::FontTallFor( HFont font ) const
 	return tall;
 }
 
-int HostSurface::CharWidthFor( HFont font, int ch ) const
+int HostSurface::CharWidthFor( HFont font, int ch )
 {
+	if( TtfReady())
+	{
+		uint32_t cp = (uint32_t)ch;
+		if( cp > 0x10FFFF )
+			cp = '?';
+		int adv = TtfAdvanceLogical( font, cp );
+		if( cp >= 32 && cp != 127 && cp != '\t' && adv < 1 )
+			adv = 1;
+		return adv;
+	}
+
 	int idx = HostUtfIndex( ch );
 	int width = _screeninfo.charWidths[idx];
 	if( width > 0 )
@@ -1080,6 +1307,88 @@ int HostSurface::CharWidthFor( HFont font, int ch ) const
 	if( idx == '.' || idx == ',' || idx == ':' || idx == ';' || idx == '!' || idx == '\'' || idx == '|' || idx == 'i' || idx == 'l' )
 		return std::max( 1, tall / 4 );
 	return std::max( 1, tall / 2 );
+}
+
+void HostSurface::DrawTtfGlyph( wchar_t wch, bool advance )
+{
+	_textDrawCalls++;
+	if( !_fontRenderer || !g_host.haveDrawApi || !g_host.drawApi.DrawQuad )
+		return;
+
+	uint32_t cp = (uint32_t)wch;
+	if( cp > 0x10FFFF )
+		cp = '?';
+
+	int face = HOST_FONT_FACE_SANS;
+	int weight = 400;
+	if( _currentFont > 0 && (size_t)_currentFont < _fonts.size() && _fonts[(size_t)_currentFont].hasGlyph )
+	{
+		face = FaceForFontName( _fonts[(size_t)_currentFont].name );
+		weight = _fonts[(size_t)_currentFont].weight;
+	}
+
+	if( _drawTextColor[3] > 0 && cp >= 32 && cp != 127 && cp != '\t' )
+	{
+		int px = FontPixelHeight( _currentFont );
+		const HostFontGlyph *glyph = _fontRenderer->GetGlyph((HostFontFace)face, px, weight, cp );
+		if( glyph && glyph->atlasW > 0 && glyph->atlasH > 0 )
+		{
+			int texId = _fontRenderer->AtlasTextureId();
+			const HostFontAtlasInfo &atlas = _fontRenderer->AtlasInfo();
+			if( texId > 0 && atlas.width > 0 && atlas.height > 0 && _uiScale > 0.0001f )
+			{
+				int ascent = _fontRenderer->AscentPx((HostFontFace)face, px );
+				double invScale = 1.0 / (double)_uiScale;
+				double logX = (double)( _drawTextPos[0] + _translateX ) + (double)glyph->xoff * invScale;
+				double logY = (double)( _drawTextPos[1] + _translateY ) + (double)( ascent + glyph->yoff ) * invScale;
+				double logW = (double)glyph->atlasW * invScale;
+				double logH = (double)glyph->atlasH * invScale;
+
+				double x0 = logX, y0 = logY, x1 = logX + logW, y1 = logY + logH;
+				double cx0 = (double)_scissorLeft, cy0 = (double)_scissorTop;
+				double cx1 = (double)_scissorRight, cy1 = (double)_scissorBottom;
+				if( x0 < cx0 ) x0 = cx0;
+				if( y0 < cy0 ) y0 = cy0;
+				if( x1 > cx1 ) x1 = cx1;
+				if( y1 > cy1 ) y1 = cy1;
+				if( x1 > x0 && y1 > y0 && logW > 0.0 && logH > 0.0 )
+				{
+					float u0 = (float)glyph->atlasX / (float)atlas.width;
+					float v0 = (float)glyph->atlasY / (float)atlas.height;
+					float u1 = (float)( glyph->atlasX + glyph->atlasW ) / (float)atlas.width;
+					float v1 = (float)( glyph->atlasY + glyph->atlasH ) / (float)atlas.height;
+					float fu0 = (float)(( x0 - logX ) / logW );
+					float fu1 = (float)(( x1 - logX ) / logW );
+					float fv0 = (float)(( y0 - logY ) / logH );
+					float fv1 = (float)(( y1 - logY ) / logH );
+
+					vpoint_t ul, lr;
+					ul.point[0] = (float)x0;
+					ul.point[1] = (float)y0;
+					ul.coord[0] = u0 + ( u1 - u0 ) * fu0;
+					ul.coord[1] = v0 + ( v1 - v0 ) * fv0;
+					lr.point[0] = (float)x1;
+					lr.point[1] = (float)y1;
+					lr.coord[0] = u0 + ( u1 - u0 ) * fu1;
+					lr.coord[1] = v0 + ( v1 - v0 ) * fv1;
+
+					int textColor[4] = { _drawTextColor[0], _drawTextColor[1], _drawTextColor[2], 255 - _drawTextColor[3] };
+					if( g_host.drawApi.SetupDrawingText )
+						g_host.drawApi.SetupDrawingText( textColor );
+					if( g_host.drawApi.EnableTexture )
+						g_host.drawApi.EnableTexture( true );
+					if( g_host.drawApi.BindTexture )
+						g_host.drawApi.BindTexture( texId );
+					EmitQuad( ul, lr );
+					if( g_host.drawApi.BindTexture )
+						g_host.drawApi.BindTexture( _currentTexture );
+				}
+			}
+		}
+	}
+
+	if( advance )
+		_drawTextPos[0] += TtfAdvanceLogical( _currentFont, cp );
 }
 
 int HostSurface::GetFontTall( HFont font )
@@ -1366,8 +1675,9 @@ void HostSurface::SurfaceGetCursorPos( int &x, int &y )
 	{
 		int cx = 0, cy = 0;
 		g_host.drawApi.GetCursorPos( &cx, &cy );
-		x = cx;
-		y = cy;
+		float s = _uiScale > 0.0001f ? _uiScale : 1.0f;
+		x = (int)lround((double)cx / (double)s );
+		y = (int)lround((double)cy / (double)s );
 	}
 }
 
@@ -1384,6 +1694,19 @@ void HostSurface::DrawTexturedPolygon( vgui2::VGuiVertex *pVertices, int n )
 int HostSurface::GetFontAscent( HFont font, wchar_t wch )
 {
 	(void)wch;
+	if( _fontRenderer )
+	{
+		int face = HOST_FONT_FACE_SANS;
+		if( font > 0 && (size_t)font < _fonts.size() && _fonts[(size_t)font].hasGlyph )
+			face = FaceForFontName( _fonts[(size_t)font].name );
+		int px = FontPixelHeight( font );
+		int ascPx = _fontRenderer->AscentPx((HostFontFace)face, px );
+		float s = _uiScale > 0.0001f ? _uiScale : 1.0f;
+		int logical = (int)lround((double)ascPx / (double)s );
+		if( logical < 1 )
+			logical = 1;
+		return logical;
+	}
 	int tall = FontTallFor( font );
 	return tall > 2 ? tall - 2 : tall;
 }
@@ -1556,6 +1879,54 @@ void HostSurface::DumpPanelTree( int maxDepth )
 	_panelTreeDumped = true;
 }
 
+static void HostLogUiNode( vgui2::VPANEL panel, int depth, int &budget )
+{
+	if( !panel || !g_host.ipanel || budget <= 0 || depth > 3 )
+		return;
+	if( !g_host.ipanel->IsVisible( panel ))
+		return;
+	budget--;
+
+	int x = 0, y = 0, w = 0, h = 0;
+	g_host.ipanel->GetAbsPos( panel, x, y );
+	g_host.ipanel->GetSize( panel, w, h );
+	const char *name = g_host.ipanel->GetName( panel );
+	const char *cls = g_host.ipanel->GetClassName( panel );
+	NkLog( "ui: d=%d '%s' '%s' pop=%d pos=%d,%d size=%dx%d",
+		depth, name ? name : "", cls ? cls : "",
+		g_host.ipanel->IsPopup( panel ) ? 1 : 0, x, y, w, h );
+
+	int count = g_host.ipanel->GetChildCount( panel );
+	for( int i = 0; i < count && budget > 0; ++i )
+		HostLogUiNode( g_host.ipanel->GetChild( panel, i ), depth + 1, budget );
+}
+
+void HostSurface::LogUiSummary( int paintCall )
+{
+	if( !g_host.ipanel )
+		return;
+	int visiblePopups = 0;
+	for( int i = 0; i < (int)_popupList.size(); ++i )
+	{
+		vgui2::VPANEL pop = _popupList[i];
+		if( pop && g_host.ipanel->IsVisible( pop ))
+			visiblePopups++;
+	}
+	if( visiblePopups <= 0 )
+		return;
+
+	NkLog( "ui-summary: paint=%d logical=%dx%d scale=%.4f popups=%d visible=%d",
+		paintCall, _logicalWidth, _logicalHeight, _uiScale, (int)_popupList.size(), visiblePopups );
+
+	int budget = 70;
+	for( int i = _popupList.size() - 1; i >= 0 && budget > 0; --i )
+	{
+		vgui2::VPANEL pop = _popupList[i];
+		if( pop && g_host.ipanel->IsVisible( pop ))
+			HostLogUiNode( pop, 0, budget );
+	}
+}
+
 void HostSurface::LogPaintDiag( int paintCall )
 {
 	_paintCalls = paintCall;
@@ -1565,15 +1936,21 @@ void HostSurface::LogPaintDiag( int paintCall )
 
 	int sw = 0, st = 0;
 	GetScreenSize( sw, st );
-	NkLog( "HostPaint: n=%d screen=%dx%d bounds=%d,%d,%d,%d charH=%d wSp=%d wA=%d texFile=%d/%d rgba=%d fill=%d/%d texrect=%d/%d text=%d missing=%d traverse=%d popups=%d fonts=%d",
+	HostFontAtlasInfo atlas = { 0, 0, 0, 0, 0 };
+	if( _fontRenderer )
+		atlas = _fontRenderer->AtlasInfo();
+	NkLog( "HostPaint: n=%d screen=%dx%d bounds=%d,%d,%d,%d charH=%d wSp=%d wA=%d texFile=%d/%d rgba=%d fill=%d/%d texrect=%d/%d text=%d missing=%d ttf=%dx%d tex=%d glyphs=%d uploads=%d traverse=%d popups=%d fonts=%d",
 		paintCall, sw, st,
 		_surfaceBounds[0], _surfaceBounds[1], _surfaceBounds[2], _surfaceBounds[3],
 		_screeninfo.iCharHeight, _screeninfo.charWidths[' '], _screeninfo.charWidths['A'],
 		_texFileOk, _texFileAttempts, _texRgbaUploads,
 		_filledRectDraws, _filledRectSkips, _texturedRectDraws, _texturedRectSkips,
-		_textDrawCalls, _textCallbackMissing, _paintTraverseCalls,
-		(int)_popupList.size(), (int)_nextFont - 1 );
+		_textDrawCalls, _textCallbackMissing,
+		atlas.width, atlas.height, atlas.texId, atlas.glyphCount, atlas.uploads,
+		_paintTraverseCalls, (int)_popupList.size(), (int)_nextFont - 1 );
 
 	if( paintCall == 1 )
 		DumpPanelTree( 6 );
+	if( !_popupList.empty() && ( paintCall == 30 || paintCall == 120 || ( paintCall % 600 ) == 0 ))
+		LogUiSummary( paintCall );
 }

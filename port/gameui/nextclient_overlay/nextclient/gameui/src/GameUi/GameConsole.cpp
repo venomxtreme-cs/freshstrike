@@ -69,6 +69,37 @@ namespace
 
         engine->Con_Printf("%d bindings\n", count);
     }
+
+    void LayoutConsole(vgui2::Panel *pConsole)
+    {
+        if (!pConsole)
+            return;
+
+        int wx = 0, wy = 0, ww = 0, wt = 0;
+        vgui2::surface()->GetWorkspaceBounds(wx, wy, ww, wt);
+        if (ww <= 0 || wt <= 0)
+        {
+            int swide = 0, stall = 0;
+            vgui2::surface()->GetScreenSize(swide, stall);
+            wx = 0;
+            wy = 0;
+            ww = swide;
+            wt = stall;
+        }
+
+        const int margin = 24;
+        int wide = std::min(ww - margin * 2, 840);
+        int tall = std::min(wt - margin * 2, 520);
+        if (wide < 320)
+            wide = ww;
+        if (tall < 200)
+            tall = wt;
+
+        int x = wx + (ww - wide) / 2;
+        int y = wy + (wt - tall) / 2;
+        pConsole->SetBounds(x, y, wide, tall);
+        pConsole->InvalidateLayout();
+    }
 } // namespace
 
 //-----------------------------------------------------------------------------
@@ -80,14 +111,7 @@ void CGameConsole::Initialize()
         return;
 
     m_pConsole = vgui2::SETUP_PANEL( new CGameConsoleDialog() ); // we add text before displaying this so set it up now!
-    int swide, stall;
-    //m_pConsole->SetParent(g_pTaskbar->GetVPanel());
-
-    vgui2::surface()->GetScreenSize(swide, stall);
-    int offset = 40;
-    m_pConsole->SetBounds(
-        offset, offset,
-        std::min( swide - 2 * offset, 560 ), std::min( stall - 2 * offset, 400 ) );
+    LayoutConsole(m_pConsole);
 
     GameConsoleNext().Initialize(m_pConsole);
     m_bInitialized = true;
@@ -113,6 +137,7 @@ void CGameConsole::Activate()
     if ( LoadingDialog() )
         return;
 
+    LayoutConsole(m_pConsole);
     vgui2::surface()->RestrictPaintToSinglePanel(NULL);
     m_pConsole->Activate();
 }

@@ -593,18 +593,18 @@ void CScheme::LoadFromFile(VPANEL sizingPanel, const char* inFilename, const cha
     {
         if (!m_pkvBaseSettings->FindKey(g_SchemeTranslation[i].pchNewEntry, false))
         {
-            const char* pchColor;
+            const char* pchColor = NULL;
 
             if (g_SchemeTranslation[i].pchOldEntry)
-            {
                 pchColor = LookupSchemeSetting(g_SchemeTranslation[i].pchOldEntry);
-            }
-            else
-            {
-                pchColor = g_SchemeTranslation[i].pchDefaultValue;
-            }
 
-            Assert(pchColor);
+            if (!pchColor)
+                pchColor = g_SchemeTranslation[i].pchDefaultValue;
+
+            // Unresolved legacy entries must never be stored as their own key
+            // name: callers would try to load e.g. "TitleBarIcon" as a texture.
+            if (!pchColor || !*pchColor)
+                continue;
 
             m_pkvBaseSettings->SetString(g_SchemeTranslation[i].pchNewEntry, pchColor);
         }
@@ -1154,7 +1154,8 @@ const char* CScheme::GetResourceString(const char* stringName)
 {
     if (!m_pkvBaseSettings || !stringName)
         return "";
-    return m_pkvBaseSettings->GetString(stringName);
+    const char* value = m_pkvBaseSettings->GetString(stringName, "");
+    return value ? value : "";
 }
 
 //-----------------------------------------------------------------------------
@@ -1381,10 +1382,14 @@ const char* CScheme::LookupSchemeSetting(const char* pchSetting)
     colStr = m_pkvBaseSettings ? m_pkvBaseSettings->GetString(pchSetting, NULL) : NULL;
     if (colStr)
     {
+        if (!stricmp(colStr, pchSetting))
+            return NULL;
         return LookupSchemeSetting(colStr);
     }
 
-    return pchSetting;
+    // Unresolved settings return NULL so callers can apply their own defaults
+    // instead of treating the setting name itself as a color or file path.
+    return NULL;
 }
 
 //-----------------------------------------------------------------------------

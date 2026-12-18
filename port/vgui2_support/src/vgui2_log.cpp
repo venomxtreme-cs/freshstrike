@@ -31,6 +31,25 @@ extern "C" void NkLogOpen( void )
 	else
 		snprintf( path, sizeof( path ), "/sdcard/xash/nextclient_gameui.log" );
 
+	/* Keep the log from growing without bound across sessions. */
+	FILE *existing = fopen( path, "rb" );
+	if( existing )
+	{
+		if( fseek( existing, 0, SEEK_END ) == 0 && ftell( existing ) > 384 * 1024 )
+		{
+			fclose( existing );
+			existing = NULL;
+			char oldPath[1100];
+			snprintf( oldPath, sizeof( oldPath ), "%s.old", path );
+			remove( oldPath );
+			rename( path, oldPath );
+		}
+		else
+		{
+			fclose( existing );
+		}
+	}
+
 	g_log = fopen( path, "a" );
 	if( !g_log )
 	{

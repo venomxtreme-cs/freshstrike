@@ -379,6 +379,19 @@ diagnostic logging and the panel-tree dump. `port/gameui/sdk_overlay/vgui2/vgui_
 property application, and `port/gameui/nextclient_overlay/.../GameUi.cpp` normalizes stored scheme
 paths (both `resource/schemes/...` and bare filenames) without the removed `scheme-debug` log spam.
 
+The Android GameUI/UI recovery work also adds `port/vgui2_support/src/host_font.cpp`/`host_font.h`
+and the bundled `stb_truetype.h` (TrueType glyph atlas for DejaVu Sans/Marlett, batched atlas
+uploads), a global logical UI scale of 660 logical height in `HostSurface`/`vgui2_input.cpp`,
+log rotation in `vgui2_log.cpp`, and whole-file overlays for
+`port/gameui/sdk_overlay/vgui2/src/Scheme.cpp`,
+`port/gameui/sdk_overlay/vgui2/vgui_controls/Frame.cpp`,
+`port/gameui/nextclient_overlay/nextclient/gameui/src/GameUi/BasePanel.cpp/.h`,
+`.../GameUi/GameConsole.cpp`, `.../GameUi/LoadingDialog.cpp`,
+`.../GameUi/OptionsDialog/OptionsSubMultiplayer.cpp` and
+`.../GameUi/OptionsDialog/VideoAdvancedDialog.cpp`. The corrected dialog `.res` files live in
+`port/gameui/ui_overrides/resource/` and are layered over the stock/NextClient assets during CI
+staging; see `docs/VGUI2_RENDERING.md` and `docs/CI.md`.
+
 Totals: **100 new files** + **43 stock files patched** (30 engine incl. `ref_common.c`,
 5 GameUI, 4 client, 1 filesystem, 3 renderers, 1 `XashActivity.java`). 4 of 18 packages are
 done, 14 are open; the first-launch subset is host backend 1 + engine_mini 2 + engine

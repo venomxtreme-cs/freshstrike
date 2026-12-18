@@ -1,6 +1,7 @@
 #include "host_runtime.h"
 #include "vgui2_log.h"
 
+#include <math.h>
 #include <string.h>
 
 static uint32_t g_inputFrameTime;
@@ -123,8 +124,12 @@ void HostKey( int action, int code )
 
 void HostMouseMove( int x, int y )
 {
-	if( g_host.inputInternal )
-		g_host.inputInternal->InternalCursorMoved( x, y );
+	if( !g_host.inputInternal )
+		return;
+	float scale = g_host.uiScale > 0.0001f ? g_host.uiScale : 1.0f;
+	int lx = (int)lround((double)x / (double)scale );
+	int ly = (int)lround((double)y / (double)scale );
+	g_host.inputInternal->InternalCursorMoved( lx, ly );
 }
 
 void HostTextInput( const char *text )

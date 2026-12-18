@@ -79,6 +79,10 @@ struct HostRuntime
 	bool gameConsoleInitialized;
 	int width;
 	int height;
+	/* logical UI metrics: height 660, width = round(width/scale) */
+	float uiScale;
+	int logicalWidth;
+	int logicalHeight;
 	const char *clientlib;
 };
 

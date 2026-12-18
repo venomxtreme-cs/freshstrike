@@ -59,3 +59,58 @@ The port's rendering work is:
 
 That is much smaller than porting a full software rasterizer, which is why the reference
 build stays crisp at any resolution: it draws through the engine, at engine resolution.
+
+## Implemented host surface (`port/vgui2_support/src`)
+
+The Android port keeps `libvgui2.so` as the unmodified SDK library and implements the
+surface/text work in `libvgui2_support.so` (`host_surface.cpp`, `host_font.cpp`,
+`vgui2_glue.cpp`, `vgui2_input.cpp`).
+
+### Global logical UI scale
+
+- The logical screen height is fixed at **660** units; `_uiScale = physicalHeight / 660`
+  (for a 2340x1080 screen `_uiScale = 1.63636`, so the logical workspace is 1430x660).
+- Panels are laid out and drawn in logical units. `HostSurface::EmitQuad` multiplies
+  coordinates by `_uiScale` only at the final draw callback, and input events are divided
+  by `_uiScale` in `vgui2_input.cpp` before reaching VGUI2.
+- `DrawGetTextureSize` still returns raw engine texture dimensions, so image panels keep
+  their intrinsic pixel size when the engine draws them through the scaled surface.
+- `GetProportionalBase` reports 640x480; `GetProportionalScaledValue(v)` returns
+  `v * 660 / 480` logical units, which becomes the stock `physicalHeight / 480` scale
+  after the surface multiplies by `_uiScale`.
+- Panels are not proportional by default: VGUI2's `IsProportional()` starts false and is
+  inherited from the parent in `SetParent`; only NextClient panels that explicitly request
+  it (for example `CBackgroundMenuButton`) use scheme proportional coordinates.
+
+### TrueType text
+
+- The engine's legacy `pfnVGUI2DrawCharacter` callback only exposes one bitmap HUD font,
+  so the host rasterizes the shipped `DejaVuSans.ttf` and `marlett.ttf` with the bundled
+  `stb_truetype.h` into a growable RGBA atlas (`host_font.cpp`).
+- Font pixel height is `round(logicalFontTall * _uiScale)`; scheme metrics and glyph
+  advances are converted back to logical units by dividing by `_uiScale`.
+- `HostSurface::DrawPrintText` pre-rasterizes every glyph in a text run and uploads the
+  atlas once per batch instead of once per newly encountered glyph.
+- Any `wchar_t` above `0x10FFFF` is mapped to `?`; control characters and tabs keep the
+  stock advance semantics.
+
+### Dialog and resource fixes
+
+- `port/gameui/sdk_overlay/vgui2/src/Scheme.cpp` tolerates missing translations and
+  unresolved scheme lookups; `Frame.cpp` fixes system-button scheme resources, makes
+  `MoveToCenterOfScreen()` workspace- and parent-aware, clamps fixed-size dialogs to the
+  workspace and checks bounds against the workspace origin.
+- `port/gameui/nextclient_overlay/.../BasePanel.cpp` provides a fallback background layout
+  parser, workspace-aware dialog placement, proportional main-menu item heights and the
+  main-menu logo (created from `Resource/GameLogo.res`, positioned below the menu and faded
+  with the menu).
+- `GameConsole.cpp` centers and enlarges the console in the workspace (up to 840x520 logical,
+  24-unit margin) on initialization and activation.
+- `LoadingDialog.cpp` initializes `m_bShowBackground`/`m_RestrictPanel`, keeps the default
+  centered loading dialog, recenters after every resource/error layout load, respects the
+  workspace origin in non-centered placement and releases the static background panel on
+  close.
+- `VideoAdvancedDialog.cpp` and `OptionsSubMultiplayer.cpp` re-center their dialogs after
+  the resource load / modal activation instead of using hard-coded or stale positions.
+- Corrected dialog resources are generated into `port/gameui/ui_overrides/resource/` and
+  layered over the stock and NextClient assets during CI staging (see `CI.md`).

@@ -95,7 +95,7 @@ half of NextClient's Android build is public and half never was:
 | engine, filesystem, menu, three GLES renderers | `xash3d-fwgs` pin | **built** (stock) |
 | `cl_dll`, ReGameDLL_CS, `mainui_cpp`, yapb | `cs16-client` pin | **built** (stock) |
 | NextClient GameUI (`libGameUI.so`, GameUI 2.4.0) | `CS-NextClient/NextClient` pin — built by our Android CMake port in `port/gameui/` with SDK/NextClient overlays; private `Nk*`/`Account/*` modules are not in the public tree and still need Ghidra-based reimplementation | **built** (partial: public modules + overlays) |
-| `libvgui2.so` (runtime GameUI links to) | `ncl-hl1-source-sdk` pin `7950219`, `vgui2/src` — text delegated to engine surface (no font surfacelib yet) | **built** |
+| `libvgui2.so` (runtime GameUI links to) | `ncl-hl1-source-sdk` pin `7950219`, `vgui2/src` — text is drawn by the host's TrueType atlas (`port/vgui2_support/src/host_font.cpp`) | **built** |
 | Steam stand-in | `port/gameui/android/steam_api_stub.cpp` compiled hidden into `libGameUI.so` — offline apps/utils/matchmaking defaults; no `libsteam_api.so` built, linked, packaged or preloaded | **built** (offline stub) |
 | NextClient HUD (`cl_dll/nk`, 47 files: radar, killfeed, avatars) | **not public** — exists only inside the shipped `libclient_android_arm64.so` | **cannot be compiled from source at all** |
 | `Nk*` menu pages (`mainui_cpp/menus`) | **not public** — same reason | **cannot be compiled from source at all** |
@@ -150,6 +150,31 @@ Run `49434405576` and earlier cs16 artifacts were signed with a per-run generate
 if one of those was installed, uninstall it once with
 `adb uninstall su.xash.cs16client.freshstrike` before installing a current build.
 
+## CS16 GameUI assets and resource overrides
+
+The `cs16` job stages the GameUI resource tree in
+`$RUNNER_TEMP/cs16/android/app/src/main/assets` in this order:
+
+1. `port/gameui/fallback_assets/` — stock Counter-Strike/Valve UI resources
+   (loading dialogs, menus, icons, schemes, English strings) so dialogs resolve even when
+   the external game directory is missing files.
+2. `$RUNNER_TEMP/ncl/NextClient/assets/cstrike/` and `.../platform/` — the NextClient
+   resource overlay and platform data.
+3. `port/gameui/ui_overrides/resource/` — FreshStrike's corrected resources:
+   `OptionsSubVideo.res`, `OptionsSubMultiplayer.res`, `OptionsSubVoice.res`,
+   `OptionsSubMiscellaneous.res`, `OptionsSubAudio.res`,
+   `MultiplayerAdvancedDialog.res` and `GameLogo.res`.
+4. The merged `resource/` tree is mirrored to `Resource/`, and the servers tree to
+   `servers/`/`Servers/`, because APK asset lookups are case-sensitive while the engine
+   and GameUI mix both spellings.
+
+The override files remove `BuildModeDialog` blocks (which otherwise create visible
+floating dialogs), fix `OptionsSubVoice.res` field names, hide the page-local
+Cancel/OK/Apply buttons duplicated by `PropertyDialog`, fit the pages to the 589x370
+logical page area, add the missing EAX/A3D toggles to `OptionsSubAudio.res`, and provide
+`GameLogo.res` for the main-menu logo. The staging step and `apk_manifest.py` both assert
+that all overrides are present under both `assets/resource/` and `assets/Resource/`.
+
 ## Running it
 
 ```bash
@@ -171,7 +196,5 @@ another ABI also requires the `port/` libraries for it, since the verifier requi
 
 ## Not in the pipeline yet
 
-* the GameUI client-side assets from `NextClient/assets` (`cstrike/`, `platform/`) — they belong
-  to the GameUI port and are copied in when `libGameUI` is built from source;
-* stock game content (maps, models, sounds) — never shipped by anyone, comes from the user's own
+* stock game content (maps, models, sounds) - never shipped by anyone, comes from the user's own
   Half-Life/CS install.

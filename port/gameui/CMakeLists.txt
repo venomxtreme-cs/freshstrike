@@ -500,6 +500,7 @@ set_target_properties(gameui PROPERTIES
 # ---------------------------------------------------------------------------
 add_library(vgui2_support SHARED
     "${CMAKE_CURRENT_SOURCE_DIR}/../vgui2_support/src/host_surface.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../vgui2_support/src/host_font.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../vgui2_support/src/host_interfaces.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../vgui2_support/src/vgui2_glue.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../vgui2_support/src/vgui2_input.cpp"

@@ -276,24 +276,50 @@ void HostUpdateScreenSize( int width, int height )
 	g_host.width = width;
 	g_host.height = height;
 
-	if( g_hostSurface && g_host.engfuncs && g_host.engfuncs->pfnGetScreenInfo )
+	if( g_hostSurface )
 	{
-		goldsrc::SCREENINFO info;
-		memset( &info, 0, sizeof( info ));
-		info.iSize = sizeof( info );
-		g_host.engfuncs->pfnGetScreenInfo( &info );
-		if( info.iWidth > 0 && info.iHeight > 0 )
-			g_hostSurface->SetScreenInfo( &info );
+		if( g_host.engfuncs && g_host.engfuncs->pfnGetScreenInfo )
+		{
+			goldsrc::SCREENINFO info;
+			memset( &info, 0, sizeof( info ));
+			info.iSize = sizeof( info );
+			g_host.engfuncs->pfnGetScreenInfo( &info );
+			if( info.iWidth > 0 && info.iHeight > 0 )
+				g_hostSurface->SetScreenInfo( &info );
+			else
+				g_hostSurface->SetScreenInfo( nullptr );
+		}
+		else
+		{
+			g_hostSurface->SetScreenInfo( nullptr );
+		}
 	}
+
+	int logicalW = g_host.logicalWidth;
+	int logicalH = g_host.logicalHeight;
+	if( logicalW <= 0 || logicalH <= 0 )
+	{
+		float scale = (float)height / 660.0f;
+		if( scale < 0.25f )
+			scale = 1.0f;
+		logicalW = (int)((float)width / scale + 0.5f );
+		logicalH = (int)((float)height / scale + 0.5f );
+		if( logicalW < 1 ) logicalW = 1;
+		if( logicalH < 1 ) logicalH = 1;
+		g_host.uiScale = scale;
+		g_host.logicalWidth = logicalW;
+		g_host.logicalHeight = logicalH;
+	}
+
 	if( g_hostSurface && g_host.started )
-		g_hostSurface->SetScreenBounds( 0, 0, width, height );
+		g_hostSurface->SetScreenBounds( 0, 0, logicalW, logicalH );
 	if( g_host.ipanel && g_host.rootPanel )
 	{
-		g_host.ipanel->SetSize( g_host.rootPanel, width, height );
+		g_host.ipanel->SetSize( g_host.rootPanel, logicalW, logicalH );
 		if( g_host.gameUIPanel )
-			g_host.ipanel->SetSize( g_host.gameUIPanel, width, height );
+			g_host.ipanel->SetSize( g_host.gameUIPanel, logicalW, logicalH );
 		if( g_host.clientPanel )
-			g_host.ipanel->SetSize( g_host.clientPanel, width, height );
+			g_host.ipanel->SetSize( g_host.clientPanel, logicalW, logicalH );
 	}
 }
 
@@ -502,14 +528,13 @@ static void HostStartupImpl( const char *clientlib, int width, int height )
 	g_host.ipanel->SetVisible( g_host.rootPanel, true );
 	g_host.ipanel->SetVisible( g_host.gameUIPanel, true );
 	g_host.ipanel->SetVisible( g_host.clientPanel, true );
-	g_host.ipanel->SetSize( g_host.rootPanel, width, height );
-	g_host.ipanel->SetSize( g_host.gameUIPanel, width, height );
-	g_host.ipanel->SetSize( g_host.clientPanel, width, height );
 
 	g_hostSurface->Init( g_host.rootPanel );
 	g_hostSurface->SetLanguage( "english" );
 	g_hostSurface->CalculateMouseVisible();
-	NkLog( "HostStartupImpl: surface initialized" );
+	HostUpdateScreenSize( width, height );
+	NkLog( "HostStartupImpl: surface initialized logical=%dx%d scale=%.4f",
+		g_host.logicalWidth, g_host.logicalHeight, g_host.uiScale );
 
 	g_host.ivgui->Start();
 	g_host.ivgui->SetSleep( false );

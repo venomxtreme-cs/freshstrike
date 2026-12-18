@@ -72,6 +72,15 @@ The NextClient-specific library in the engine APK is **`libvgui2_support.so`** (
 arm64); the engine loads it with `dlopen` and calls `InitAPI` (see
 `LIB_MODIFICATIONS.md` §1.3).
 
+## Port additions
+
+The from-source CS16 build layers `port/gameui/ui_overrides/resource/` over the stock and
+NextClient resources during CI staging. Those overrides ship corrected versions of
+`OptionsSubVideo.res`, `OptionsSubMultiplayer.res`, `OptionsSubVoice.res`,
+`OptionsSubMiscellaneous.res`, `OptionsSubAudio.res`, `MultiplayerAdvancedDialog.res` and
+`GameLogo.res` under both `assets/resource/` and `assets/Resource/`; the APK manifest check
+requires all of them.
+
 ## Reproduce checklist
 
 * assets: copy `assets/` wholesale into the port's game dir; the NextClient files are
