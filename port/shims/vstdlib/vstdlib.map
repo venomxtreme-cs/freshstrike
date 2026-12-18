@@ -18,8 +18,6 @@
     _ZTI20CUniformRandomStream;
     _ZTS20CUniformRandomStream;
     _ZTV20CUniformRandomStream;
-    _ZTI21CGaussianRandomStream;
-    _ZTS21CGaussianRandomStream;
 
     /* static libc++/libc++abi runtime the NCL modules resolve against
        (same role libvstdlib.so plays in the reference APK) */
@@ -28,7 +26,6 @@
     __gxx*;
     __dynamic_cast;
     __emutls_get_address;
-    __llvm_fs_discriminator__;
 
   local:
     *;
