@@ -67,6 +67,7 @@ public:
 
 extern "C" SeIKeyValuesSystem *SE_KeyValuesSystem();
 extern "C" SeICommandLine *CommandLine_Tier0();
+extern "C" const char *Plat_GetCommandLine();
 
 // ---------------------------------------------------------------------------
 // old NCL / GoldSrc interfaces
@@ -230,6 +231,20 @@ VSTDLIB_COMPAT_EXPORT NclIKeyValuesSystem *KeyValuesSystem()
 
 VSTDLIB_COMPAT_EXPORT NclICommandLine *CommandLine()
 {
+	// source-engine's CCommandLine starts with m_pszCmdLine == NULL and only
+	// fills it when CreateCmdLine() is called. The engine never calls the
+	// source-engine singleton, but NCL vgui2 calls GetCmdLine()/FindParm()
+	// unconditionally, so seed it from the process command line on first use.
+	static bool s_bSeeded = false;
+	if ( !s_bSeeded )
+	{
+		s_bSeeded = true;
+		if ( !CommandLine_Tier0()->GetCmdLine() )
+		{
+			const char *pszCmdLine = Plat_GetCommandLine();
+			CommandLine_Tier0()->CreateCmdLine( pszCmdLine ? pszCmdLine : "" );
+		}
+	}
 	return &g_CommandLineAdapter;
 }
 

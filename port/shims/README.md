@@ -39,8 +39,10 @@ Key points:
   `__gxx*`) through `vstdlib.map`.
   Source-engine's modern `ICommandLine` has 15 vtable slots and its `IKeyValuesSystem` has
   11; NextClient's prebuilt libraries expect the old 12-slot and 7-slot layouts.
-  `vstdlib_compat.cpp` exports `CommandLine()` (forwarding to tier0's `CommandLine_Tier0()`)
-  and `KeyValuesSystem()` (forwarding to source-engine's `SE_KeyValuesSystem`). The modern
+  `vstdlib_compat.cpp` exports `CommandLine()` (forwarding to tier0's `CommandLine_Tier0()`,
+  seeding the source-engine singleton from `Plat_GetCommandLine()` on first use because
+  the engine never calls its `CreateCmdLine()` and NCL vgui2 calls `GetCmdLine()`/`FindParm()`
+  unconditionally) and `KeyValuesSystem()` (forwarding to source-engine's `SE_KeyValuesSystem`). The modern
   `KeyValuesSystem` implementation and `se_tier1` are both compiled with
   `KeyValuesSystem=SE_KeyValuesSystem` so internal tier1 `KeyValues` calls use the modern
   implementation, while only the old adapter is exported as `KeyValuesSystem`.
