@@ -238,15 +238,26 @@ VSTDLIB_COMPAT_EXPORT NclICommandLine *CommandLine()
 // ---------------------------------------------------------------------------
 // static runtime keep-alive
 //
-// The NCL libraries resolve __dynamic_cast and __emutls_get_address from
-// libvstdlib.so (as they do in the reference APK), but nothing in vstdlib
-// itself references them and the NDK link runs with --gc-sections. These
-// exported references force the static libc++abi / compiler-rt archive
-// members to be linked and kept alive; vstdlib.map exports their symbols.
+// The NCL libraries resolve __dynamic_cast, __emutls_get_address and the
+// std::logic_error/runtime_error exception classes from libvstdlib.so (as they
+// do in the reference APK), but nothing in vstdlib itself references them and
+// the NDK link runs with --gc-sections. These exported references force the
+// static libc++_static / libc++abi / compiler-rt archive members to be linked
+// and kept alive; vstdlib.map exports their symbols.
 // ---------------------------------------------------------------------------
 
 extern "C" void __ncl_dynamic_cast_symbol() __asm__( "__dynamic_cast" );
 extern "C" void __ncl_emutls_get_address_symbol() __asm__( "__emutls_get_address" );
+// libc++_static.a: stdexcept.cpp.o (logic_error/runtime_error constructors)
+extern "C" void __ncl_stdexcept_symbol() __asm__( "_ZNSt11logic_errorC2EPKc" );
+// libc++abi.a: stdlib_stdexcept.cpp.o (their virtual methods, RTTI, derivations)
+extern "C" void __ncl_abi_stdexcept_symbol() __asm__( "_ZNSt12length_errorD1Ev" );
+// libc++_static.a: hash.cpp.o (std::__next_prime used by NCL hash tables)
+#if defined( __LP64__ )
+extern "C" void __ncl_hash_symbol() __asm__( "_ZNSt6__ndk112__next_primeEm" );
+#else
+extern "C" void __ncl_hash_symbol() __asm__( "_ZNSt6__ndk112__next_primeEj" );
+#endif
 
 extern "C" {
 
@@ -258,6 +269,12 @@ VSTDLIB_COMPAT_EXPORT const void *__vstdlib_runtime_symbols( int index )
 		return reinterpret_cast<const void *>( &__ncl_dynamic_cast_symbol );
 	case 1:
 		return reinterpret_cast<const void *>( &__ncl_emutls_get_address_symbol );
+	case 2:
+		return reinterpret_cast<const void *>( &__ncl_stdexcept_symbol );
+	case 3:
+		return reinterpret_cast<const void *>( &__ncl_abi_stdexcept_symbol );
+	case 4:
+		return reinterpret_cast<const void *>( &__ncl_hash_symbol );
 	default:
 		return nullptr;
 	}

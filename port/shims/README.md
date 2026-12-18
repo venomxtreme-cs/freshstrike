@@ -33,8 +33,10 @@ Key points:
   `NO_MEMOVERRIDE_NEW_DELETE=1`, so the statically linked libc++abi supplies operator
   new/delete), linked with a private hidden `se_tier1` static archive. The old-ABI
   accessors and a small exported keep-alive reference (`__vstdlib_runtime_symbols`) pull
-  and export the static libc++abi/compiler-rt symbols (`__dynamic_cast`,
-  `__emutls_get_address`, `_Z*`, `__cxa*`, `__gxx*`) through `vstdlib.map`.
+  and export the static libc++_static/libc++abi/compiler-rt symbols (`__dynamic_cast`,
+  `__emutls_get_address`, `std::logic_error`/`std::runtime_error` and their derived
+  exception classes/RTTI, `std::__next_prime`, operator new/delete, `_Z*`, `__cxa*`,
+  `__gxx*`) through `vstdlib.map`.
   Source-engine's modern `ICommandLine` has 15 vtable slots and its `IKeyValuesSystem` has
   11; NextClient's prebuilt libraries expect the old 12-slot and 7-slot layouts.
   `vstdlib_compat.cpp` exports `CommandLine()` (forwarding to tier0's `CommandLine_Tier0()`)
