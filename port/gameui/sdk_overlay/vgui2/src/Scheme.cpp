@@ -21,7 +21,6 @@
 #include "vgui_border.h"
 #include "vgui_internal.h"
 #include "Bitmap.h"
-#include "nk_gameui_log.h"
 
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -277,8 +276,6 @@ IScheme* CSchemeManager::GetIScheme(HScheme scheme)
         // (Tooltip, Panel::GetSchemeColor) dereference the result directly.
         // Fall back to the always-valid null scheme at index 0, which answers
         // every query with defaults and cannot crash.
-        NkGameUiLog("scheme-debug: GetIScheme(%lu) out of range (count=%d) -> null scheme",
-            (unsigned long)scheme, m_Schemes.Count());
         return m_Schemes.Count() > 0 ? m_Schemes[0] : NULL;
     }
 
@@ -365,8 +362,6 @@ HScheme CSchemeManager::LoadSchemeFromFileEx(VPANEL sizingPanel, const char* fil
 {
     // Look to see if we've already got this scheme...
     HScheme hScheme = FindLoadedScheme(fileName);
-    NkGameUiLog("scheme-debug: LoadSchemeFromFileEx '%s' tag='%s' existing=%lu\n",
-        fileName ? fileName : "(null)", tag ? tag : "(null)", (unsigned long)hScheme);
     if (hScheme != 0)
     {
         CScheme* pScheme = static_cast<CScheme*>(GetIScheme(hScheme));
@@ -382,34 +377,21 @@ HScheme CSchemeManager::LoadSchemeFromFileEx(VPANEL sizingPanel, const char* fil
 
     // look first in skins directory
     bool result = data->LoadFromFile(g_pFullFileSystem, fileName, "SKIN");
-    NkGameUiLog("scheme-debug: '%s' load SKIN -> %d\n", fileName, result ? 1 : 0);
     if (!result)
     {
         result = data->LoadFromFile(g_pFullFileSystem, fileName, "GAME");
-        NkGameUiLog("scheme-debug: '%s' load GAME -> %d\n", fileName, result ? 1 : 0);
         if (!result)
         {
             // look in any directory
             result = data->LoadFromFile(g_pFullFileSystem, fileName, NULL);
-            NkGameUiLog("scheme-debug: '%s' load NULL -> %d\n", fileName, result ? 1 : 0);
         }
     }
 
     if (!result || !KeyValuesHasSchemeData(data))
     {
-        NkGameUiLog("scheme-debug: '%s' unusable scheme data (loaded=%d)\n", fileName ? fileName : "(null)", result ? 1 : 0);
         data->deleteThis();
         return 0;
     }
-
-    int topKeys = 0;
-    for (KeyValues* k = data->GetFirstSubKey(); k; k = k->GetNextKey())
-    {
-        topKeys++;
-        if (topKeys <= 8)
-            NkGameUiLog("scheme-debug: '%s' topkey '%s'\n", fileName, k->GetName());
-    }
-    NkGameUiLog("scheme-debug: '%s' top keys=%d\n", fileName, topKeys);
 
     CScheme* newScheme = new CScheme();
     newScheme->LoadFromFile(sizingPanel, fileName, tag, data);
@@ -585,8 +567,6 @@ SchemeEntryTranslation_t g_SchemeTranslation[] =
 void CScheme::LoadFromFile(VPANEL sizingPanel, const char* inFilename, const char* inTag, KeyValues* inKeys)
 {
     Q_strncpy(fileName, inFilename, sizeof(fileName));
-    NkGameUiLog("scheme-debug: CScheme::LoadFromFile '%s' tag='%s' keys=%p\n",
-        inFilename ? inFilename : "(null)", inTag ? inTag : "(null)", (void*)inKeys);
 
     m_SizingPanel = sizingPanel;
 
@@ -640,13 +620,6 @@ void CScheme::LoadFromFile(VPANEL sizingPanel, const char* inFilename, const cha
 //-----------------------------------------------------------------------------
 void CScheme::LoadFonts()
 {
-    KeyValues* fontsKey = m_pData->FindKey("Fonts", true);
-    int fontEntries = 0;
-    for (KeyValues* k = fontsKey->GetFirstSubKey(); k; k = k->GetNextKey())
-        fontEntries++;
-    NkGameUiLog("scheme-debug: LoadFonts '%s' tag='%s' fontsKey=%p entries=%d\n",
-        fileName, tag, (void*)fontsKey, fontEntries);
-
     // add our custom fonts
     for (KeyValues* kv = m_pData->FindKey("CustomFontFiles", true)->GetFirstSubKey(); kv != NULL; kv = kv->GetNextKey())
     {
@@ -666,8 +639,6 @@ void CScheme::LoadFonts()
             bool proportionalFont = static_cast<bool>(i);
             const char* fontName = GetMungedFontName(kv->GetName(), tag, proportionalFont); // first time it adds a normal font, and then a proportional one
             HFont font = g_pSurfaceNext->CreateFont();
-            NkGameUiLog("scheme-debug: LoadFonts entry '%s' prop=%d munged='%s' font=%lu\n",
-                kv->GetName(), i, fontName, (unsigned long)font);
             int j = m_FontAliases.AddToTail();
             m_FontAliases[j]._fontName = fontName;
             m_FontAliases[j]._trueFontName = kv->GetName();
@@ -1001,8 +972,6 @@ int CSchemeManager::GetProportionalNormalizedValue(int scaledValue)
 HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char* pathID, const char* tag)
 {
     constexpr int SCHEME_VERSION = 2;
-    NkGameUiLog("scheme-debug: LoadSchemeFromFilePath '%s' pathID='%s'\n",
-        fileName ? fileName : "(null)", pathID ? pathID : "(null)");
 
     char fileNameComp[256];
     snprintf(fileNameComp, sizeof(fileNameComp), "%s.i", fileName);
@@ -1017,7 +986,6 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
 
     bool compiledLoaded = compiled->LoadFromFile(g_pFullFileSystem, fileNameComp, pathID);
     bool compiledHasData = compiledLoaded && KeyValuesHasSchemeData(compiled);
-    NkGameUiLog("scheme-debug: compiled '%s' load=%d data=%d\n", fileNameComp, compiledLoaded ? 1 : 0, compiledHasData ? 1 : 0);
     if (compiledLoaded)
     {
         // Check modification date and version
@@ -1059,14 +1027,11 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
 
     if (bNeedRecompile)
     {
-        NkGameUiLog("scheme-debug: LoadSchemeFromFile: '%s' has changed, will be recompiled.", fileName);
-
         // Load original file
         KeyValuesAD orig(new KeyValues("Scheme"));
         std::set<std::string> includeList;
 
         bool loaded = orig->LoadFromFile(g_pFullFileSystem, fileName, pathID, &includeList);
-        NkGameUiLog("scheme-debug: raw '%s' pathID load=%d\n", fileName, loaded ? 1 : 0);
 
         if (!loaded && pathID)
         {
@@ -1074,7 +1039,6 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
             // every path id; retry through the regular search paths.
             includeList.clear();
             loaded = orig->LoadFromFile(g_pFullFileSystem, fileName, nullptr, &includeList);
-            NkGameUiLog("scheme-debug: raw '%s' null load=%d\n", fileName, loaded ? 1 : 0);
         }
 
         if (loaded && KeyValuesHasSchemeData(orig))
@@ -1104,12 +1068,10 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
             V_ExtractFilePath(fileName, dir, sizeof(dir));
             g_pFullFileSystem->CreateDirHierarchy(dir, pathID);
             bool saved = orig->SaveToFile(g_pFullFileSystem, fileNameComp, pathID);
-            NkGameUiLog("scheme-debug: SaveToFile '%s' -> %d\n", fileNameComp, saved ? 1 : 0);
             compiledCacheValid = saved && KeyValuesHasSchemeData(orig);
         }
         else
         {
-            NkGameUiLog("scheme-debug: raw '%s' failed", fileName);
             return NULL_HANDLE;
         }
     }
@@ -1119,7 +1081,6 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
     if (compiledCacheValid)
     {
         scheme = LoadSchemeFromFile(fileNameComp, tag);
-        NkGameUiLog("scheme-debug: compiled scheme handle=%lu\n", (unsigned long)scheme);
     }
 
     if (!scheme)
@@ -1127,7 +1088,6 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
         // The compiled cache is an optimisation; when it cannot be written or
         // found, load the raw scheme resource directly.
         scheme = LoadSchemeFromFile(fileName, tag);
-        NkGameUiLog("scheme-debug: raw scheme handle=%lu\n", (unsigned long)scheme);
     }
 
     return scheme;
@@ -1355,14 +1315,6 @@ HFont CScheme::GetFont(const char* fontName, bool proportional)
             result = FindFontInAliasList(GetMungedFontName(alias, tag, proportional));
         if (!result && stricmp(fontName, "Default") != 0)
             result = FindFontInAliasList(GetMungedFontName("Default", tag, proportional));
-    }
-    static int s_getFontLogs = 0;
-    if (s_getFontLogs < 24)
-    {
-        s_getFontLogs++;
-        NkGameUiLog("scheme-debug: GetFont '%s' prop=%d tag='%s' munged='%s' -> %lu (aliases=%d)\n",
-            fontName ? fontName : "(null)", proportional ? 1 : 0, tag, munged,
-            (unsigned long)result, m_FontAliases.Count());
     }
     // First look in the list of aliases...
     return result;

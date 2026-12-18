@@ -357,7 +357,7 @@ private files of glue over two public projects**, not a rewrite, and there is a 
 | engine_mini adapter | 2 | 0 | open |
 | gameui main body (Browser is public) | 0 | 5 | open |
 | steam proxy base | 0 | 0 | open |
-| **engine patch set** | **9** | **30** | open - 2 of 9 new files done (`cl_hitch.c`, `cl_presence.c` + `cl_main.c` hooks), stock patches done: `mod_bmodel.c` clipnode bound, `cl_game.c` SteamID helpers + player-info IDs + voice tweak wrappers, `cl_parse.c` status hook, `cl_main.c` + `masterlist.c` query-RTT `ping` keys, `ivoicetweak.h`/`voice.h`/`voice.c` voice tweak ABI + microphone loopback + `voice_micboost`, `XashActivity.java` app shell, config autosave (`host.c`/`cvar.c` `Host_ConfigChanged` + deferred save timer, `cmd.c` `nk_userconfig_tirar` / `Cmd_UserconfigComment_f`, `in_keys.c` `Key_RepairBinds` / `key_bind_repair_ver` + `Host_ConfigChanged` from `Key_SetBinding`, helper header `config_save.h`), and in-memory HTTP helpers (`http/net_http_xash.c` + `net_ws.h`: `HTTP_SubmitToMemory`/`HTTP_PostToMemory`/`HTTP_RequestToMemory` with method, headers, body, Content-Type, validation and redirect rewriting); rest open |
+| **engine patch set** | **9** | **30** | open - 2 of 9 new files done (`cl_hitch.c`, `cl_presence.c` + `cl_main.c` hooks), stock patches done: `mod_bmodel.c` clipnode bound, `cl_game.c` SteamID helpers + player-info IDs + voice tweak wrappers, `cl_parse.c` status hook, `cl_main.c` + `masterlist.c` query-RTT `ping` keys, `ivoicetweak.h`/`voice.h`/`voice.c` voice tweak ABI + microphone loopback + `voice_micboost`, `XashActivity.java` app shell, config autosave (`host.c`/`cvar.c` `Host_ConfigChanged` + deferred save timer, `cmd.c` `nk_userconfig_tirar` / `Cmd_UserconfigComment_f`, `in_keys.c` `Key_RepairBinds` / `key_bind_repair_ver` + `Host_ConfigChanged` from `Key_SetBinding`, helper header `config_save.h`), and in-memory HTTP helpers (`http/net_http_xash.c` + `net_ws.h`: `HTTP_SubmitToMemory`/`HTTP_PostToMemory`/`HTTP_RequestToMemory` with method, headers, body, Content-Type, validation and redirect rewriting), `ref/gl/gl_opengl.c` GLES `GL_MAX_TEXTURE_IMAGE_UNITS_ARB` query fix next to `viewmodel_fov`, `server/sv_game.c` + `dll_int/cl_game.c` missing-cvar warning dedupe, `cl_game.c` `bindlist` replacement, `server/sv_cmds.c` dedicated-only operator pause commands, `android/app/src/main/AndroidManifest.xml` `sensorLandscape` + `XashActivity.java` orientation before `super.onCreate`, SDL Android swap recovery (`tools/ci/patch_sdl_android.py`), and `overlay/cs16-client/cl_dll/particleman/CFrustum.cpp` `GL_PROJECTION_MATRIX` fix; rest open |
 | filesystem asset index | 0 | 1 | open |
 | **renderers (gles3compat, gles1, gl4es)** | 0 | **3** | open |
 | engine loader (`port/engine`) | 0 | 0 | **done** |
@@ -369,6 +369,15 @@ private files of glue over two public projects**, not a rewrite, and there is a 
 | assets (copy from APK) | 0 | 0 | open |
 | **Android app shell** (JNI: `presencePost`, `restartGame`; MOTD excluded, endpoint from engine's `presence_url`) | 0 | 1 (`XashActivity.java`) | **done** (`overlay/xash3d-fwgs/android/.../XashActivity.java`: background HTTP GET worker + cold-restart via alarm; no MOTD hooks, no hardcoded backend) |
 | **from-source APK pipeline** (`jniLibs`, assets, `gradlew`) | 1 | 0 | open |
+
+Port-side runtime hardening in our own host/GameUI sources: `port/vgui2_support/src/host_surface.cpp`
+now keeps the requested filename alive past `DrawSetTextureFile` (the `loadedName` lifetime fix so
+`texfile` logs show the real path), skips re-uploading when the same id+filename is already cached
+unless `forceReload` is set, invalidates the cache on failed loads/raw uploads, and caps
+diagnostic logging and the panel-tree dump. `port/gameui/sdk_overlay/vgui2/vgui_controls/Panel.cpp`
+`CTextureIdProperty` reuses an existing valid texture id instead of forcing a reload for every
+property application, and `port/gameui/nextclient_overlay/.../GameUi.cpp` normalizes stored scheme
+paths (both `resource/schemes/...` and bare filenames) without the removed `scheme-debug` log spam.
 
 Totals: **100 new files** + **43 stock files patched** (30 engine incl. `ref_common.c`,
 5 GameUI, 4 client, 1 filesystem, 3 renderers, 1 `XashActivity.java`). 4 of 18 packages are

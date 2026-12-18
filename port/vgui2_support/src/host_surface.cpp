@@ -69,6 +69,7 @@ HostSurface::HostSurface()
 	_texFileOk = 0;
 	_texFileFail = 0;
 	_texFileLogCount = 0;
+	_texFileNames.clear();
 	_texRgbaUploads = 0;
 	_texRgbaLogCount = 0;
 	_fontCreateCount = 0;
@@ -597,25 +598,39 @@ static unsigned char *HostDecodeTGA( const unsigned char *data, int size, int &o
 
 void HostSurface::DrawSetTextureFile( int id, const char *filename, int hardwareFilter, bool forceReload )
 {
-	(void)hardwareFilter; (void)forceReload;
+	(void)hardwareFilter;
 
 	char nameBuf[512];
-	snprintf( nameBuf, sizeof( nameBuf ), "%s", filename ? filename : "(null)" );
+	char pathBuf[512];
+	const char *requested = filename;
+
+	snprintf( nameBuf, sizeof( nameBuf ), "%s", requested ? requested : "(null)" );
 	filename = nameBuf;
 
-	_texFileAttempts++;
-	bool doLog = ( _texFileLogCount < 80 );
-
-	if( id <= 0 || !filename || !*filename )
+	if( id <= 0 || !requested || !*requested )
 	{
+		_texFileAttempts++;
 		_texFileFail++;
-		if( doLog )
+		if( _texFileLogCount < 24 )
 		{
 			_texFileLogCount++;
-			NkLog( "texfile: id=%d '%s' bad-args", id, filename ? filename : "(null)" );
+			NkLog( "texfile: id=%d '%s' bad-args", id, filename );
 		}
 		return;
 	}
+
+	// Nothing to do when the same file is already bound to this texture id,
+	// unless the caller explicitly asked for a reload.
+	if( !forceReload )
+	{
+		auto cached = _texFileNames.find( id );
+		if( cached != _texFileNames.end() && cached->second == filename )
+			return;
+	}
+
+	_texFileAttempts++;
+	bool doLog = ( _texFileLogCount < 24 );
+
 	if( !g_host.haveDrawApi || !g_host.drawApi.UploadTexture )
 	{
 		_texFileFail++;
@@ -643,12 +658,10 @@ void HostSurface::DrawSetTextureFile( int id, const char *filename, int hardware
 
 	if( !data && !strchr( filename, '.' ))
 	{
-		char path[512];
-
-		snprintf( path, sizeof( path ), "%s.tga", filename );
-		data = g_host.engfuncs->COM_LoadFile( path, 0, &length );
+		snprintf( pathBuf, sizeof( pathBuf ), "%s.tga", filename );
+		data = g_host.engfuncs->COM_LoadFile( pathBuf, 0, &length );
 		if( data )
-			loadedName = path;
+			loadedName = pathBuf;
 	}
 
 	if( !data || length <= 0 )
@@ -656,6 +669,7 @@ void HostSurface::DrawSetTextureFile( int id, const char *filename, int hardware
 		if( data && g_host.engfuncs->COM_FreeFile )
 			g_host.engfuncs->COM_FreeFile( data );
 		_texFileFail++;
+		_texFileNames.erase( id );
 		if( doLog )
 		{
 			_texFileLogCount++;
@@ -673,6 +687,7 @@ void HostSurface::DrawSetTextureFile( int id, const char *filename, int hardware
 	if( !rgba )
 	{
 		_texFileFail++;
+		_texFileNames.erase( id );
 		if( doLog )
 		{
 			_texFileLogCount++;
@@ -684,6 +699,7 @@ void HostSurface::DrawSetTextureFile( int id, const char *filename, int hardware
 	g_host.drawApi.UploadTexture( id, ( const char * )rgba, wide, tall );
 	free( rgba );
 	_texFileOk++;
+	_texFileNames[id] = filename;
 	if( doLog )
 	{
 		_texFileLogCount++;
@@ -716,8 +732,10 @@ void HostSurface::DrawSetTextureRGBA( int id, const unsigned char *rgba, int wid
 	if( g_host.haveDrawApi && g_host.drawApi.UploadTexture )
 	{
 		g_host.drawApi.UploadTexture( id, ( const char * )rgba, wide, tall );
+		// Raw uploads supersede any image-file cache entry for this texture id.
+		_texFileNames.erase( id );
 		_texRgbaUploads++;
-		if( _texRgbaLogCount < 30 )
+		if( _texRgbaLogCount < 8 )
 		{
 			_texRgbaLogCount++;
 			NkLog( "texrgba: id=%d dims=%dx%d", id, wide, tall );
@@ -980,7 +998,7 @@ HFont HostSurface::CreateFont()
 		_fonts.resize( (size_t)handle + 1 );
 	_fonts[(size_t)handle] = rec;
 	_fontCreateCount++;
-	if( _fontCreateCount <= 120 )
+	if( _fontCreateCount <= 48 )
 		NkLog( "font: CreateFont -> %d (count=%d)", (int)handle, _fontCreateCount );
 	return handle;
 }
@@ -1005,7 +1023,7 @@ bool HostSurface::AddGlyphSetToFont( HFont font, const char *windowsFontName, in
 			rec.name[sizeof( rec.name ) - 1] = 0;
 		}
 	}
-	if( _glyphSetLogCount < 160 )
+	if( _glyphSetLogCount < 48 )
 	{
 		_glyphSetLogCount++;
 		NkLog( "font: AddGlyphSet handle=%d face='%s' tall=%d weight=%d flags=0x%x",
@@ -1016,7 +1034,7 @@ bool HostSurface::AddGlyphSetToFont( HFont font, const char *windowsFontName, in
 
 bool HostSurface::AddCustomFontFile( const char *fontFileName )
 {
-	if( _customFontLogCount < 20 )
+	if( _customFontLogCount < 8 )
 	{
 		_customFontLogCount++;
 		NkLog( "font: AddCustomFontFile '%s'", fontFileName ? fontFileName : "(null)" );
@@ -1532,7 +1550,7 @@ void HostSurface::DumpPanelTree( int maxDepth )
 	(void)maxDepth;
 	if( !g_host.ipanel || !_embeddedPanel )
 		return;
-	int budget = 800;
+	int budget = 160;
 	NkLog( "panel tree: embedded=%llu", (unsigned long long)(uintptr_t)_embeddedPanel );
 	LogPanelNode( _embeddedPanel, 0, budget );
 	_panelTreeDumped = true;
@@ -1556,6 +1574,6 @@ void HostSurface::LogPaintDiag( int paintCall )
 		_textDrawCalls, _textCallbackMissing, _paintTraverseCalls,
 		(int)_popupList.size(), (int)_nextFont - 1 );
 
-	if( paintCall == 1 || paintCall == 120 )
+	if( paintCall == 1 )
 		DumpPanelTree( 6 );
 }

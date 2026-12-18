@@ -6337,12 +6337,14 @@ public:
 		char const *texturename = kv->GetString( entry->name() );
 		if ( texturename && texturename[ 0 ] )
 		{
+			// Reuse an already-loaded texture id for this filename instead of
+			// forcing a fresh TGA decode/upload for every property application.
 			currentId = DrawGetTextureId( texturename );
 			if ( currentId == -1 )
 			{
 				currentId = surface()->CreateNewTextureID();
+				DrawSetTextureFile( currentId, texturename, false, true );
 			}
-			DrawSetTextureFile( currentId, texturename, false, true );
 		}
 
 		*(int *)data = currentId;
@@ -6361,8 +6363,8 @@ public:
 			if ( currentId == -1 )
 			{
 				currentId = surface()->CreateNewTextureID();
+				DrawSetTextureFile( currentId, texturename, false, false );
 			}
-			DrawSetTextureFile( currentId, texturename, false, false );
 		}
 
 		*(int *)data = currentId;
@@ -6371,13 +6373,27 @@ public:
 private:
 	void DrawSetTextureFile(int id, const char *filename, int hardwareFilter, bool forceReload)
 	{
-		// Remove old filename
-		auto it = m_sIdToName.find(id);
-		if (it != m_sIdToName.end())
+		if ( id <= 0 || !filename || !filename[ 0 ] )
+			return;
+
+		// Remove old filename for this id
+		auto oldId = m_sIdToName.find(id);
+		if (oldId != m_sIdToName.end())
 		{
-			auto it2 = m_sNameToId.find(it->second);
-			if (it2 != m_sNameToId.end())
-				it2->second = -1;
+			auto oldName = m_sNameToId.find(oldId->second);
+			if (oldName != m_sNameToId.end() && oldName->second == id)
+				m_sNameToId.erase(oldName);
+			m_sIdToName.erase(oldId);
+		}
+
+		// If the filename was cached under another id, drop that stale entry.
+		auto nameIt = m_sNameToId.find(filename);
+		if (nameIt != m_sNameToId.end())
+		{
+			auto otherId = m_sIdToName.find(nameIt->second);
+			if (otherId != m_sIdToName.end() && otherId->second == filename)
+				m_sIdToName.erase(otherId);
+			m_sNameToId.erase(nameIt);
 		}
 
 		// Update texture
@@ -6390,11 +6406,18 @@ private:
 
 	int DrawGetTextureId(const char *texturename)
 	{
-		auto it = m_sNameToId.find(texturename);
-		if (it == m_sNameToId.end())
+		if (!texturename || !texturename[0])
 			return -1;
-		else
-			return it->second;
+
+		auto it = m_sNameToId.find(texturename);
+		if (it == m_sNameToId.end() || it->second <= 0)
+			return -1;
+
+		auto idIt = m_sIdToName.find(it->second);
+		if (idIt == m_sIdToName.end() || idIt->second != texturename)
+			return -1;
+
+		return it->second;
 	}
 
 	bool DrawGetTextureFile(int id, char *filename, int maxlen)

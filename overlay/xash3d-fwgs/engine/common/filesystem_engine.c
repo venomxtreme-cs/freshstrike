@@ -23,7 +23,6 @@ GNU General Public License for more details.
 #endif
 
 #include <errno.h>
-#include <stdint.h>
 #include "common.h"
 #include "library.h"
 #include "platform/platform.h"
@@ -163,7 +162,6 @@ void FS_LoadGameInfo( void )
 {
 	const char *gd = g_fsapi.Gamedir();
 
-	Con_Printf( "NKDBG FS_LoadGameInfo Gamedir=%p '%s'\n", (void *)gd, gd ? gd : "(null)" );
 	FS_LoadVFSConfig( gd );
 
 	g_fsapi.LoadGameInfo( FS_MountFlags(), ui_language.string );
@@ -231,17 +229,7 @@ static qboolean FS_LoadProgs( void )
 {
 	const char *name = FILESYSTEM_STDIO_DLL;
 
-	Con_Printf( "NKDBG FS_LoadProgs enter: &g_fsapi=%p FindLib=%p Gamedir=%p InitStdio=%p\n",
-		(void *)&g_fsapi,
-		(void *)(uintptr_t)g_fsapi.FindLibrary,
-		(void *)(uintptr_t)g_fsapi.Gamedir,
-		(void *)(uintptr_t)g_fsapi.InitStdio );
-
 	fs_hInstance = COM_LoadLibrary( name, false, true );
-	Con_Printf( "NKDBG FS_LoadProgs after COM_LoadLibrary: h=%p FindLib=%p Gamedir=%p\n",
-		fs_hInstance,
-		(void *)(uintptr_t)g_fsapi.FindLibrary,
-		(void *)(uintptr_t)g_fsapi.Gamedir );
 
 	if( !fs_hInstance )
 	{
@@ -257,19 +245,12 @@ static qboolean FS_LoadProgs( void )
 		return false;
 	}
 
-	Con_Printf( "NKDBG FS_LoadProgs calling GetFSAPI: ver=%d\n", FS_API_VERSION );
 	if( GetFSAPI( FS_API_VERSION, &g_fsapi, &FI, &fs_memfuncs ) != FS_API_VERSION )
 	{
 		FS_UnloadProgs();
 		Sys_Error( "%s: can't initialize filesystem API: wrong version\n", __func__ );
 		return false;
 	}
-	Con_Printf( "NKDBG FS_LoadProgs after GetFSAPI: FindLib=%p InitStdio=%p Gamedir=%p LoadGameInfo=%p FI=%p\n",
-		(void *)(uintptr_t)g_fsapi.FindLibrary,
-		(void *)(uintptr_t)g_fsapi.InitStdio,
-		(void *)(uintptr_t)g_fsapi.Gamedir,
-		(void *)(uintptr_t)g_fsapi.LoadGameInfo,
-		(void *)FI );
 
 	if( !( fs_pfnCreateInterface = (pfnCreateInterface_t)COM_GetProcAddress( fs_hInstance, "CreateInterface" )))
 	{

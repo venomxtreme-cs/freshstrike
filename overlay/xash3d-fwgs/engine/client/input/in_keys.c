@@ -55,35 +55,6 @@ typedef struct keyname_s
 // if needed
 static enginekey_t keys[265];
 
-// Temporary startup diagnostic: summarizes key binding table state.
-void Key_DebugState( const char *tag )
-{
-	const byte *raw = (const byte *)keys;
-	uint32_t hash = 2166136261u;
-	int nz = 0;
-	int first[8];
-	int nfirst = 0;
-
-	for( size_t i = 0; i < sizeof( keys ); i++ )
-	{
-		hash ^= raw[i];
-		hash *= 16777619u;
-	}
-	for( int i = 0; i < (int)ARRAYSIZE( keys ); i++ )
-	{
-		if( keys[i].binding )
-		{
-			nz++;
-			if( nfirst < (int)ARRAYSIZE( first ))
-				first[nfirst++] = i;
-		}
-	}
-	Con_Printf( "NKDBG keys[%s]: addr=%p hash=%08x nonzero=%d", tag, (void *)keys, hash, nz );
-	for( int i = 0; i < nfirst; i++ )
-		Con_Printf( " k%d=%p", first[i], (void *)keys[first[i]].binding );
-	Con_Printf( "\n" );
-}
-
 // where the menu or the client edits the text, in render coordinates
 static struct
 {
@@ -317,15 +288,11 @@ void GAME_EXPORT Key_SetBinding( int keynum, const char *binding )
 {
 	if( keynum == -1 ) return;
 	if( keynum < 0 || keynum >= (int)ARRAYSIZE( keys ))
-	{
-		Con_Printf( "NKDBG: Key_SetBinding BAD keynum=%d binding=%s\n", keynum, binding ? binding : "(null)" );
 		return;
-	}
 
 	// free old bindings
 	if( keys[keynum].binding )
 	{
-		Con_Printf( "NKDBG: Key_SetBinding free key=%d old=%p new=%s\n", keynum, (void *)keys[keynum].binding, binding ? binding : "(null)" );
 		Mem_Free((char *)keys[keynum].binding );
 		keys[keynum].binding = NULL;
 	}
@@ -689,17 +656,9 @@ void Key_Init( void )
 	Cmd_AddCommand( "bindlist", Key_Bindlist_f, "display current key bindings" );
 	Cmd_AddCommand( "makehelp", Key_EnumCmds_f, "write help.txt that contains all console cvars and cmds" );
 
-	Key_DebugState( "Key_Init:before" );
-
 	// setup default binding. "unbindall" from config.cfg will be reset it
 	for( int i = 0; i < ARRAYSIZE( keynames ); i++ )
-	{
-		if( keys[keynames[i].keynum].binding )
-			Con_Printf( "NKDBG: Key_Init preexisting i=%d keynum=%d name=%s ptr=%p\n",
-				i, keynames[i].keynum, keynames[i].name, (void *)keys[keynames[i].keynum].binding );
 		Key_SetBinding( keynames[i].keynum, keynames[i].binding );
-	}
-	Key_DebugState( "Key_Init:after" );
 
 	Cvar_RegisterVariable( &key_rotate );
 

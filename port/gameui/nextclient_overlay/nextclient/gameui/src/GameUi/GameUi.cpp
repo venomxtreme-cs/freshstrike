@@ -34,7 +34,6 @@
 
 #include "vgui_controls/Controls.h"
 #include "vgui_controls/MessageBox.h"
-#include "nk_gameui_log.h"
 #include "IServerBrowserEx.h"
 #include "BasePanel.h"
 #include "ModInfo.h"
@@ -208,30 +207,88 @@ namespace vgui2
 {
     static HScheme g_DefaultScheme = 0;
 
-    static HScheme TryLoadSchemeFromPath(const char* schemes_root, const char* scheme_file)
+    static HScheme TryLoadSchemeFromFile(const char* scheme_path)
     {
-        if (!schemes_root || !scheme_file || !*scheme_file)
+        if (!g_pFullFileSystem || !scheme_path || !*scheme_path)
             return 0;
-
-        char scheme_path[512];
-        snprintf(scheme_path, sizeof(scheme_path), "%s/%s", schemes_root, scheme_file);
-
-        if (!g_pFullFileSystem || !g_pFullFileSystem->FileExists(scheme_path))
-        {
-            NkGameUiLog("scheme-debug: VGui_GetDefaultScheme: '%s' not found", scheme_path);
+        if (!g_pFullFileSystem->FileExists(scheme_path))
             return 0;
-        }
 
         HScheme scheme_handle = scheme()->LoadSchemeFromFilePath(scheme_path, "GAMECONFIG", nullptr);
-        NkGameUiLog("scheme-debug: VGui_GetDefaultScheme: '%s' GAMECONFIG -> %lu", scheme_path, (unsigned long)scheme_handle);
-
         if (!scheme_handle)
-        {
             scheme_handle = scheme()->LoadSchemeFromFilePath(scheme_path, nullptr, nullptr);
-            NkGameUiLog("scheme-debug: VGui_GetDefaultScheme: '%s' raw -> %lu", scheme_path, (unsigned long)scheme_handle);
+        return scheme_handle;
+    }
+
+    static HScheme TryLoadScheme(const char* scheme_file)
+    {
+        if (!scheme_file || !*scheme_file)
+            return 0;
+
+        char normalized[512];
+        snprintf(normalized, sizeof(normalized), "%s", scheme_file);
+        for (char* p = normalized; *p; ++p)
+        {
+            if (*p == '\\')
+                *p = '/';
         }
 
-        return scheme_handle;
+        char* relative = normalized;
+        while (relative[0] == '.' && relative[1] == '/')
+            relative += 2;
+        while (*relative == '/')
+            relative++;
+        if (!*relative)
+            return 0;
+
+        char tried[4][512];
+        int tried_count = 0;
+        auto try_path = [&](const char* path) -> HScheme {
+            if (!path || !*path)
+                return 0;
+            for (int i = 0; i < tried_count; i++)
+            {
+                if (strcmp(tried[i], path) == 0)
+                    return 0;
+            }
+            if (tried_count >= 4)
+                return 0;
+            snprintf(tried[tried_count], sizeof(tried[0]), "%s", path);
+            tried_count++;
+            return TryLoadSchemeFromFile(tried[tried_count - 1]);
+        };
+
+        // The saved Scheme value from the options list can already include
+        // the "resource/schemes/" prefix (for example
+        // "resource/schemes/TrackerScheme_ClassicPlus.res"). Try that path
+        // as-is first so the schemes root is not prepended a second time.
+        if (strchr(relative, '/'))
+        {
+            if (HScheme handle = try_path(relative))
+                return handle;
+        }
+
+        const char* basename = strrchr(relative, '/');
+        basename = basename ? basename + 1 : relative;
+
+        // Bare filenames (and the basename of a stored path) are resolved in
+        // the canonical schemes directory and the capitalised asset mirror.
+        const char* scheme_roots[] = { OptionsSubMiscellaneous::kSchemesPath, "Resource/schemes" };
+        for (size_t i = 0; i < sizeof(scheme_roots) / sizeof(scheme_roots[0]); i++)
+        {
+            const char* root = scheme_roots[i];
+            if (!root || !*root)
+                continue;
+            char candidate[512];
+            int n = snprintf(candidate, sizeof(candidate), "%s/%s", root, basename);
+            if (n > 0 && n < (int)sizeof(candidate))
+            {
+                if (HScheme handle = try_path(candidate))
+                    return handle;
+            }
+        }
+
+        return 0;
     }
 
     HScheme VGui_GetDefaultScheme()
@@ -240,10 +297,7 @@ namespace vgui2
             return g_DefaultScheme;
 
         if (!g_pFullFileSystem)
-        {
-            NkGameUiLog("scheme-debug: VGui_GetDefaultScheme: filesystem not ready (will retry)");
             return 0;
-        }
 
         auto miscellaneous_settings = KeyValues::AutoDelete(OptionsSubMiscellaneous::GetSettings());
 
@@ -251,36 +305,21 @@ namespace vgui2
         if (!scheme_file || !*scheme_file)
             scheme_file = OptionsSubMiscellaneous::kDefaultScheme;
 
-        NkGameUiLog("scheme-debug: VGui_GetDefaultScheme: requested='%s' default='%s'",
-            scheme_file, OptionsSubMiscellaneous::kDefaultScheme);
-
-        // Try the requested scheme first in the canonical schemes directory and
-        // then in the capitalised mirror used by stock/CS16 asset trees.
-        HScheme default_scheme = 0;
-        const char* scheme_roots[] = { OptionsSubMiscellaneous::kSchemesPath, "Resource/schemes" };
-        for (size_t i = 0; i < sizeof(scheme_roots) / sizeof(scheme_roots[0]) && !default_scheme; i++)
-            default_scheme = TryLoadSchemeFromPath(scheme_roots[i], scheme_file);
+        HScheme default_scheme = TryLoadScheme(scheme_file);
 
         // A stale/invalid "Scheme" value in MiscellaneousSettings.vdf must not
         // prevent the menu from coming up: fall back to the stock scheme.
         if (!default_scheme && strcmp(scheme_file, OptionsSubMiscellaneous::kDefaultScheme) != 0)
-        {
-            NkGameUiLog("scheme-debug: VGui_GetDefaultScheme: requested '%s' failed, falling back to '%s'",
-                scheme_file, OptionsSubMiscellaneous::kDefaultScheme);
-            for (size_t i = 0; i < sizeof(scheme_roots) / sizeof(scheme_roots[0]) && !default_scheme; i++)
-                default_scheme = TryLoadSchemeFromPath(scheme_roots[i], OptionsSubMiscellaneous::kDefaultScheme);
-        }
+            default_scheme = TryLoadScheme(OptionsSubMiscellaneous::kDefaultScheme);
 
         if (!default_scheme)
         {
             // Do not latch a failed lookup: leave g_DefaultScheme at 0 so a
             // later call (once search paths/assets are ready) can retry.
-            NkGameUiLog("scheme-debug: VGui_GetDefaultScheme: no scheme loaded (will retry)");
             return 0;
         }
 
         g_DefaultScheme = default_scheme;
-        NkGameUiLog("scheme-debug: VGui_GetDefaultScheme: loaded handle=%lu", (unsigned long)g_DefaultScheme);
         return g_DefaultScheme;
     }
 }

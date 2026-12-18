@@ -264,6 +264,11 @@ jobs:
               exit 1
             fi
           done
+          # configure-ninja.py clones SDL on its first run. Patch its Android
+          # swap path after that so Gradle builds the surface-recovery code;
+          # see tools/ci/patch_sdl_android.py.
+          python3 "$GITHUB_WORKSPACE/tools/ci/patch_sdl_android.py" \
+            "$RUNNER_TEMP/xash/3rdparty/SDL/src/video/android/SDL_androidgl.c"
           cd android
           # Maven Central regularly answers 429 to shared runner IPs; the init
           # script above redirects it to Google's mirror, and a dependency fetch

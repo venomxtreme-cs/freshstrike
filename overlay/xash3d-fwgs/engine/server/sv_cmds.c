@@ -1318,8 +1318,14 @@ SV_InitOperatorCommands
 */
 void SV_InitOperatorCommands( void )
 {
-	Cmd_AddCommand( "setpause", SV_ServerSetPause_f, "pause the game" );
-	Cmd_AddCommand( "unpause", SV_ServerUnpause_f, "unpause the game" );
+	if( Host_IsDedicated( ))
+	{
+		// Client builds register forwarding setpause/unpause commands in
+		// cl_main.c; only the dedicated server owns them locally, otherwise
+		// Cmd_AddCommand fails with "already defined" during client startup.
+		Cmd_AddCommand( "setpause", SV_ServerSetPause_f, "pause the game" );
+		Cmd_AddCommand( "unpause", SV_ServerUnpause_f, "unpause the game" );
+	}
 	Cmd_AddCommand( "heartbeat", SV_Heartbeat_f, "send a heartbeat to the master server" );
 	Cmd_AddCommand( "kick", SV_Kick_f, "kick a player off the server by number or name" );
 	Cmd_AddCommand( "status", SV_Status_f, "print server status information" );
@@ -1363,8 +1369,11 @@ SV_KillOperatorCommands
 */
 void SV_KillOperatorCommands( void )
 {
-	Cmd_RemoveCommand( "setpause" );
-	Cmd_RemoveCommand( "unpause" );
+	if( Host_IsDedicated( ))
+	{
+		Cmd_RemoveCommand( "setpause" );
+		Cmd_RemoveCommand( "unpause" );
+	}
 	Cmd_RemoveCommand( "heartbeat" );
 	Cmd_RemoveCommand( "kick" );
 	Cmd_RemoveCommand( "status" );

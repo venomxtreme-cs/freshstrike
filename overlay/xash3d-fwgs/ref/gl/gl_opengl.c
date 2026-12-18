@@ -821,9 +821,11 @@ static void GL_InitExtensionsGLES( void )
 			}
 			GL_SetExtension( extid, true ); // required to be supported by wrapper
 
-			pglGetIntegerv( GL_MAX_TEXTURE_UNITS_ARB, &glConfig.max_texture_units );
-			if( glConfig.max_texture_units <= 1 )
-				pglGetIntegerv( GL_MAX_TEXTURE_IMAGE_UNITS_ARB, &glConfig.max_texture_units );
+			// GLES has no desktop GL_MAX_TEXTURE_UNITS_ARB; querying it raises
+			// GL_INVALID_ENUM on ES 2/3 and poisons the error queue for the first
+			// texture upload. Ask for the real image-unit count instead.
+			glConfig.max_texture_units = 0;
+			pglGetIntegerv( GL_MAX_TEXTURE_IMAGE_UNITS_ARB, &glConfig.max_texture_units );
 			if( glConfig.max_texture_units <= 1 )
 			{
 				GL_SetExtension( extid, false );

@@ -26,6 +26,10 @@ GNU General Public License for more details.
  *     interface gains its fifth entry GetSpeakingVolume (NextClient ABI).
  *   - gEngfuncs is non-static so the VGUI2 host overlay (vgui_draw.c) can hand
  *     the engine callback table to InitAPIEx/Startup.
+ *   - CL_CvarGetPointer() warns once per missing cvar name instead of spamming
+ *     the console hundreds of times per second for probes like cl_perf*.
+ *   - Cmd_AddClientCommand() replaces the engine's non-overridable bindlist
+ *     command when NextClient's GameUI registers its own version.
  * Everything else is stock FWGS at the pinned commit.
  */
 
@@ -1755,6 +1759,12 @@ static int GAME_EXPORT Cmd_AddClientCommand( const char *cmd_name, xcommand_t fu
 	// a1ba: try to mitigate outdated client.dll vulnerabilities
 	if( !Q_stricmp( cmd_name, "motd_write" ))
 		flags |= CMD_PRIVILEGED;
+
+	// NextClient's GameUI registers its own bindlist command. The engine's
+	// stock bindlist is not marked CMD_OVERRIDABLE, so replace it cleanly
+	// instead of letting Cmd_AddCommandEx reject the client command.
+	if( !Q_stricmp( cmd_name, "bindlist" ) && Cmd_Exists( cmd_name ))
+		Cmd_RemoveCommand( cmd_name );
 
 	return Cmd_AddCommandEx( cmd_name, function, "client command", flags, __func__ );
 }
@@ -3874,11 +3884,34 @@ static void GAME_EXPORT VGui_ViewportPaintBackground( int extents[4] )
 	// stub
 }
 
+static qboolean GAME_EXPORT CL_CvarWarnOnce( const char *szVarName )
+{
+	static char warned[64][64];
+	static int num_warned;
+
+	if( !szVarName )
+		return false;
+
+	// cvar names are case-insensitive
+	for( int i = 0; i < num_warned; i++ )
+	{
+		if( !Q_stricmp( warned[i], szVarName ))
+			return false;
+	}
+
+	if( num_warned >= (int)ARRAYSIZE( warned ))
+		return false;
+
+	Q_snprintf( warned[num_warned], sizeof( warned[0] ), "%s", szVarName );
+	num_warned++;
+	return true;
+}
+
 static cvar_t* GAME_EXPORT CL_CvarGetPointer( const char *szVarName )
 {
 	cvar_t *result = (cvar_t *)Cvar_FindVar( szVarName );
 
-	if( !result )
+	if( !result && CL_CvarWarnOnce( szVarName ))
 		Con_DPrintf( S_WARN "%s: client tried to get non-existent cvar \"%s\"\n", __func__, szVarName );
 	
 	return result;

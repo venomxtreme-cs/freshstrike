@@ -10,6 +10,9 @@
 
 #include "host_runtime.h"
 
+#include <map>
+#include <string>
+
 class HostSurface : public vgui2::ISurfaceNext
 {
 public:
@@ -207,6 +210,8 @@ private:
 	int _texFileOk;
 	int _texFileFail;
 	int _texFileLogCount;
+	/* requested filename last successfully uploaded into each texture id */
+	std::map<int, std::string> _texFileNames;
 	int _texRgbaUploads;
 	int _texRgbaLogCount;
 	int _fontCreateCount;

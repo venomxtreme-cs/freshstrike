@@ -69,9 +69,15 @@ The workflow builds the pinned upstream trees, then overlays this repo on top be
    `HTTP_PostToMemory` / `HTTP_RequestToMemory` with method, headers, body and
    Content-Type support, validation and redirect rewriting),
    and `XashActivity.java` (`presencePost` /
-   `restartGame` app-shell hooks; no MOTD).
+   `restartGame` app-shell hooks; no MOTD; landscape orientation requested before
+   `super.onCreate`), `android/app/src/main/AndroidManifest.xml` (`sensorLandscape`),
+   `server/sv_game.c` + `dll_int/cl_game.c` missing-cvar warning dedupe,
+   `server/sv_cmds.c` dedicated-only operator pause commands, `ref/gl/gl_opengl.c`
+   GLES texture-unit query fix, and `tools/ci/patch_sdl_android.py` (patching
+   SDL's `Android_GLES_SwapWindow` to recover from a recreated EGL surface).
 3. **`overlay/cs16-client/`** — copied over the game tree if present: `cl_dll/nk` HUD suite,
-   `mainui_cpp` `Nk*` pages, client hooks.
+   `mainui_cpp` `Nk*` pages, client hooks, and `cl_dll/particleman/CFrustum.cpp`
+   (`GL_PROJECTION_MATRIX` fixed to `0x0BA7`).
 
 Until those overlay directories exist, the jobs still build: pinned upstream + our `port/`
 libraries. So the pipeline is green from day one and each ported module is picked up the moment
