@@ -75,11 +75,12 @@ files, not from the public repo) and says which of them exist in the reference b
 ```
 XASH3D_BASEDIR     → <basedir>/nextclient_gameui.log      (host writes diagnostics)
 XASH3D_GAMELIBDIR  → libGameUI.so, libvgui2.so, libtier0.so,
-                     libvstdlib.so, libsteam_api.so, libfilesystem_stdio.so
+                     libvstdlib.so, libfilesystem_stdio.so
 ```
 
 The host preloads those with `RTLD_GLOBAL` precisely because they can live in another APK's
-library directory.
+library directory. There is no `libsteam_api.so`: the offline Steam stand-in is compiled
+into `libGameUI.so`.
 
 ## Build (verified)
 
@@ -110,9 +111,9 @@ $ndk  = "$env:LOCALAPPDATA\Android\Sdk\ndk\29.0.13846066"
 
 The old ABI contract with the reference libraries is covered symbol by symbol:
 `libtier0.so` still provides all 45 old exports (via the original source-engine tier0 plus the
-`tier0_compat.cpp` wrappers), and every `tier0`/`vstdlib` symbol imported by `libGameUI.so`,
-`libvgui2.so` and `libsteam_api.so` (`CommandLine`, `KeyValuesSystem`, `RandomFloat`, libc++
-runtime) is covered by the original source-engine vstdlib build.
+`tier0_compat.cpp` wrappers), and every `tier0`/`vstdlib` symbol imported by `libGameUI.so` and
+`libvgui2.so` (`CommandLine`, `KeyValuesSystem`, `RandomFloat`, libc++ runtime) is covered by the
+original source-engine vstdlib build.
 `libvgui2_support.so` now exports `InitAPI` (the stock `legacy_vguiapi_t` contract the
 engine calls, with `static_assert`s on every offset) plus `InitAPIEx`, our extended entry
 point for `port/engine/vgui2_host.c`; everything else is hidden. The whole input path

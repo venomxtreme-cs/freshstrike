@@ -13,8 +13,9 @@ Files: `vgui2_host.h`, `vgui2_host.c`.
 | `Host_Shutdown()` | `VGui2_UnloadHost()` |
 
 `XASH3D_GAMELIBDIR` is where `libGameUI.so` + `libvgui2.so` + `libtier0.so` +
-`libvstdlib.so` + `libsteam_api.so` live. `XASH3D_BASEDIR` is only used for
-`nextclient_gameui.log`.
+`libvstdlib.so` live. The offline Steam stand-in is compiled into `libGameUI.so`,
+so `libsteam_api.so` is neither built nor loaded. `XASH3D_BASEDIR` is only used
+for `nextclient_gameui.log`.
 
 ## GameUI path
 

@@ -5086,6 +5086,10 @@ void Panel::SetOverridableColor( Color *pColor, const Color &newColor )
 //-----------------------------------------------------------------------------
 Color Panel::GetSchemeColor(const char *keyName, IScheme *pScheme)
 {
+	// GetIScheme() no longer returns NULL, but keep this defensive because
+	// tooltips and other controls call this before ApplySchemeSettings.
+	if (!pScheme)
+		return Color(255, 255, 255, 255);
 	return pScheme->GetColor(keyName, Color(255, 255, 255, 255));
 }
 
@@ -5094,6 +5098,8 @@ Color Panel::GetSchemeColor(const char *keyName, IScheme *pScheme)
 //-----------------------------------------------------------------------------
 Color Panel::GetSchemeColor(const char *keyName, Color defaultColor, IScheme *pScheme)
 {
+	if (!pScheme)
+		return defaultColor;
 	return pScheme->GetColor(keyName, defaultColor);
 }
 

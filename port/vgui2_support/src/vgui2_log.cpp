@@ -4,17 +4,21 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#if defined(__ANDROID__)
+#include <android/log.h>
+#endif
+
 #include <goldsrc/client_api.h>
 
 static FILE *g_log;
 static goldsrc::cl_enginefunc_t *g_logEngfuncs;
 
-void NkLogSetEngine( void *engfuncs )
+extern "C" void NkLogSetEngine( void *engfuncs )
 {
 	g_logEngfuncs = (goldsrc::cl_enginefunc_t *)engfuncs;
 }
 
-void NkLogOpen( void )
+extern "C" void NkLogOpen( void )
 {
 	if( g_log )
 		return;
@@ -35,7 +39,7 @@ void NkLogOpen( void )
 	}
 }
 
-void NkLog( const char *fmt, ... )
+extern "C" void NkLog( const char *fmt, ... )
 {
 	char buf[1024];
 	va_list ap;
@@ -49,6 +53,10 @@ void NkLog( const char *fmt, ... )
 		fprintf( g_log, "%s\n", buf );
 		fflush( g_log );
 	}
+
+#if defined(__ANDROID__)
+	__android_log_print( ANDROID_LOG_INFO, "NextClient", "%s", buf );
+#endif
 
 	if( g_logEngfuncs && g_logEngfuncs->Con_Printf )
 		g_logEngfuncs->Con_Printf( "[GameUI] %s\n", buf );

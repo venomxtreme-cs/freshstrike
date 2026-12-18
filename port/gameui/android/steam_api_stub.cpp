@@ -1,18 +1,27 @@
 /*
- * Minimal Android stand-in for the parts of the Steamworks SDK API that
- * vgui2/GameUI link against.
+ * Minimal offline stand-in for the parts of the Steamworks SDK API that the
+ * NextClient GameUI ServerBrowser still references.
  *
- * On desktop the game uses NextClient's steam_api_proxy (which forwards to the
- * installed Steam client). On Android there is no Steam client, so this library
- * answers the small set of queries the UI needs with offline defaults:
+ * The Android client must not ship or load libsteam_api.so. Instead this
+ * translation unit is compiled directly into libGameUI.so with hidden
+ * visibility, so the few ServerBrowser call sites resolve internally and no
+ * Steam symbols are exported or required from another library.
+ *
+ * Behaviour is purely offline:
  *   - game language is English
  *   - no Steam user / no DLC / no overlay
  *   - server browser favourite/history writes are accepted but not persisted
  *   - matchmaking queries complete immediately with no servers
  *
- * The exported symbol names/signatures come from the public SDK headers in
- * ncl-hl1-source-sdk/public/steam, so the rest of the port links unchanged.
+ * The symbol names/signatures come from the public SDK headers in
+ * ncl-hl1-source-sdk/public/steam, so the rest of the port compiles unchanged.
  */
+// Everything declared/defined in this TU is an internal implementation detail
+// of libGameUI.so; keep it out of the dynamic export table.
+#if defined(__GNUC__)
+#pragma GCC visibility push(hidden)
+#endif
+
 #include <steam/steam_api.h>
 #include <string.h>
 
@@ -198,22 +207,28 @@ CSteamMatchmakingStub g_SteamMatchmakingStub;
 CSteamMatchmakingServersStub g_SteamMatchmakingServersStub;
 }
 
-extern "C" ISteamApps *SteamApps()
+#define NK_STEAM_INTERNAL __attribute__((visibility("hidden")))
+
+extern "C" NK_STEAM_INTERNAL ISteamApps *SteamApps()
 {
     return &g_SteamAppsStub;
 }
 
-extern "C" ISteamUtils *SteamUtils()
+extern "C" NK_STEAM_INTERNAL ISteamUtils *SteamUtils()
 {
     return &g_SteamUtilsStub;
 }
 
-extern "C" ISteamMatchmaking *SteamMatchmaking()
+extern "C" NK_STEAM_INTERNAL ISteamMatchmaking *SteamMatchmaking()
 {
     return &g_SteamMatchmakingStub;
 }
 
-extern "C" ISteamMatchmakingServers *SteamMatchmakingServers()
+extern "C" NK_STEAM_INTERNAL ISteamMatchmakingServers *SteamMatchmakingServers()
 {
     return &g_SteamMatchmakingServersStub;
 }
+
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif

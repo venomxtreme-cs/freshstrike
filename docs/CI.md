@@ -47,7 +47,7 @@ The workflow builds the pinned upstream trees, then overlays this repo on top be
    `android/app/src/main/jniLibs/<abi>/` of both apps:
    * `libvgui2_support.so` (the GameUI host, `InitAPI`/`InitAPIEx`)
    * `libtier0.so`, `libvstdlib.so` (original public `nillerusr/source-engine`
-     tier0/tier1/vstdlib + old-ABI adapters, needed by `libGameUI`/`libvgui2`/`libsteam_api`)
+     tier0/tier1/vstdlib + old-ABI adapters, needed by `libGameUI`/`libvgui2`)
 2. **`overlay/xash3d-fwgs/`** — copied over the engine tree if present. This is where the
    engine patch set lands: `vgui_draw.c` (VGUI ABI + `InitAPI` probe), `ref_common.c`
    (renderer order), `vid_sdl2.c` (custom render resolution), `filesystem/android.c`
@@ -85,12 +85,12 @@ half of NextClient's Android build is public and half never was:
 | Module | Where it comes from | State |
 |---|---|---|
 | `libvgui2_support.so` (VGUI host: `InitAPI`, input, paint, shutdown) | our `port/vgui2_support` | **built** |
-| `libtier0.so`, `libvstdlib.so` (Android shims GameUI/vgui2/steam_api link against) | original public `nillerusr/source-engine` `tier0`/`tier1`/`vstdlib` + `port/shims` old-ABI adapters | **built** |
+| `libtier0.so`, `libvstdlib.so` (Android shims GameUI/vgui2 link against) | original public `nillerusr/source-engine` `tier0`/`tier1`/`vstdlib` + `port/shims` old-ABI adapters | **built** |
 | engine, filesystem, menu, three GLES renderers | `xash3d-fwgs` pin | **built** (stock) |
 | `cl_dll`, ReGameDLL_CS, `mainui_cpp`, yapb | `cs16-client` pin | **built** (stock) |
 | NextClient GameUI (`libGameUI.so`, GameUI 2.4.0) | `CS-NextClient/NextClient` pin — built by our Android CMake port in `port/gameui/` with SDK/NextClient overlays; private `Nk*`/`Account/*` modules are not in the public tree and still need Ghidra-based reimplementation | **built** (partial: public modules + overlays) |
 | `libvgui2.so` (runtime GameUI links to) | `ncl-hl1-source-sdk` pin `7950219`, `vgui2/src` — text delegated to engine surface (no font surfacelib yet) | **built** |
-| `libsteam_api.so` (NextClient Steam links) | our `port/gameui/android/steam_api_stub.cpp` — offline apps/utils/matchmaking stand-in; real `steam_api_proxy` still pending | **built** (offline stub) |
+| Steam stand-in | `port/gameui/android/steam_api_stub.cpp` compiled hidden into `libGameUI.so` — offline apps/utils/matchmaking defaults; no `libsteam_api.so` built, linked, packaged or preloaded | **built** (offline stub) |
 | NextClient HUD (`cl_dll/nk`, 47 files: radar, killfeed, avatars) | **not public** — exists only inside the shipped `libclient_android_arm64.so` | **cannot be compiled from source at all** |
 | `Nk*` menu pages (`mainui_cpp/menus`) | **not public** — same reason | **cannot be compiled from source at all** |
 | NextClient assets (`cstrike/`, `platform/`) | `CS-NextClient/NextClient` `assets/` (Git LFS) | copyable; the game reads them from external storage, not from APK assets |
@@ -101,8 +101,9 @@ published, and the only place they exist is the developer's binary. Adding them 
 reimplementing them from the reverse-engineered evidence in `HUD_AND_RADAR.md`.
 
 `tools/ci/apk_manifest.py` now runs in both jobs and fails the build if `libvgui2_support.so`,
-`libtier0.so`, `libvstdlib.so`, `libGameUI.so`, `libvgui2.so`, `libsteam_api.so` (and
-`libxash.so` for the engine APK) are not inside the artifact, so the pipeline cannot silently
+`libtier0.so`, `libvstdlib.so`, `libGameUI.so`, `libvgui2.so` (and
+`libxash.so` for the engine APK) are not inside the artifact, or if any
+`libsteam_api.so` entry is present, so the pipeline cannot silently
 regress to a stock APK. The copied native libraries are stripped with the NDK `llvm-strip`
 before packaging because the GameUI build retains DWARF sections in Release.
 

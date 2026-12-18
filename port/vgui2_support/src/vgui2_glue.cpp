@@ -414,7 +414,6 @@ static void HostStartupImpl( const char *clientlib, int width, int height )
 	HostInstallTier0Spew( tier0 );
 	NkPreload( "libvstdlib.so" );
 	NkPreload( "libvgui2.so" );
-	NkPreload( "libsteam_api.so" );
 
 	g_host.modFilesystem = LoadFromGameDir( "libfilesystem_stdio.so", true );
 	if( !g_host.modFilesystem )
@@ -468,18 +467,6 @@ static void HostStartupImpl( const char *clientlib, int width, int height )
 		 */
 		NkLog( "HostStartupImpl: libGameUI has no local CreateInterface, using libvgui2 registry" );
 		gameUIFactory = vgui2Factory;
-	}
-
-	g_host.modSteam = LoadFromGameDir( "libsteam_api.so", true );
-	if( g_host.modSteam )
-	{
-		typedef int (*SteamInitFn)( void );
-		SteamInitFn init = (SteamInitFn)dlsym( g_host.modSteam, "SteamAPI_Init" );
-		if( init )
-		{
-			int ok = init();
-			NkLog( "SteamAPI_Init() -> %d", ok );
-		}
 	}
 
 	/* create host surface before interface table is consumed by CVGui::Init */

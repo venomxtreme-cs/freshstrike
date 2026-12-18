@@ -15,7 +15,6 @@
 #include "FileSystem.h"
 
 #include <string_utils.h>
-#include <steam/steam_api.h>
 
 #include "vgui_internal.h"
 #include "vgui/ILocalize.h"
@@ -306,7 +305,9 @@ std::vector<std::string> CLocalizedStringTable::GetFilesToLoad(const std::string
     std::vector<std::string> result;
     result.emplace_back(hlsdk_utils::replace_all_copy(filename, LANGUAGE_STRING, ENGLISH_STRING));
 
-    const char* user_language = SteamApps()->GetCurrentGameLanguage();
+    // Offline Android build: no Steam client/overlay, so always resolve the
+    // English localization instead of querying ISteamApps.
+    const char* user_language = ENGLISH_STRING;
 
     if (V_stricmp(user_language, ENGLISH_STRING) != 0)
         result.emplace_back(hlsdk_utils::replace_all_copy(filename, LANGUAGE_STRING, user_language));

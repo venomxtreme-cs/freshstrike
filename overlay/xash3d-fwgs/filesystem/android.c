@@ -267,11 +267,28 @@ static byte *FS_LoadAndroidAssetsFile( searchpath_t *search, const char *path, i
 
 	buf[size] = '\0';
 
-	if( AAsset_read( asset, buf, size ) < 0 )
+	// AAsset_read() can return a short read for compressed assets. Loop
+	// until the whole asset is loaded or the asset reports EOF/error, and
+	// treat a premature EOF as a failure instead of handing out a partial
+	// buffer (schemes, localization and other text assets rely on this).
 	{
-		pfnFree( buf );
-		AAsset_close( asset );
-		return NULL;
+		off_t total = 0;
+
+		while( total < size )
+		{
+			off_t got = AAsset_read( asset, buf + total, size - total );
+
+			if( got <= 0 )
+			{
+				Con_Reportf( "%s: short read on %s (%d of %d bytes)\n",
+					__func__, path, (int)total, (int)size );
+				pfnFree( buf );
+				AAsset_close( asset );
+				return NULL;
+			}
+
+			total += got;
+		}
 	}
 
 	AAsset_close( asset );

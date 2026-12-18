@@ -9,8 +9,10 @@ cmake_minimum_required(VERSION 3.21)
 #
 # The tiny shims under android_compat/ exist only for Windows-only pieces the
 # public SDK still references on non-Windows builds (GL texture-env call, SDL
-# clipboard probes, x86 cpuid). The private engine surface / engine_mini / steam
-# pieces live under android/ and are filled in as the port progresses.
+# clipboard probes, x86 cpuid). The private engine surface / engine_mini pieces
+# live under android/ and are filled in as the port progresses. The offline
+# Steam stand-in for the few remaining NextClient ServerBrowser calls is
+# compiled directly into libGameUI.so; there is no libsteam_api.so.
 
 set(NEXTCLIENT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../upstream/NextClient"
     CACHE PATH "CS-NextClient/NextClient checkout")
@@ -44,9 +46,9 @@ if(NOT EXISTS "${NCL_SDK_STAGE}/.overlay_applied")
 endif()
 # The upstream lib/ directory only holds prebuilt 32-bit x86 Linux libraries
 # (libtier0.so, libvstdlib.so, libsteam_api.so, libcef.lib). Android uses the
-# port/shims tier0/vstdlib/steam_api targets instead; keeping the staged copy
-# around makes recursive *.so collection pick wrong-architecture files and
-# shadow the real Android builds.
+# port/shims tier0/vstdlib targets and compiles the offline Steam stub directly
+# into libGameUI.so instead; keeping the staged copy around makes recursive
+# *.so collection pick wrong-architecture files and shadow the real builds.
 file(REMOVE_RECURSE "${NCL_SDK_STAGE}/lib")
 file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/sdk_overlay/" DESTINATION "${NCL_SDK_STAGE}")
 file(TOUCH "${NCL_SDK_STAGE}/.overlay_applied")
@@ -163,7 +165,6 @@ target_link_libraries(ncl_tier1 PUBLIC tier0 vstdlib)
 # ---------------------------------------------------------------------------
 add_library(ncl_tier2 STATIC
     "${NCL_SDK_ROOT}/tier2/KeyValuesCompat.cpp"
-    "${NCL_SDK_ROOT}/tier2/steam_api.cpp"
     "${NCL_SDK_ROOT}/tier2/tier2.cpp"
 )
 target_include_directories(ncl_tier2 PUBLIC ${SDK_INCLUDE_PATHS})
@@ -185,17 +186,6 @@ target_include_directories(ncl_sdk_export PUBLIC ${SDK_INCLUDE_PATHS})
 target_compile_definitions(ncl_sdk_export PUBLIC ${SDK_DEFINES})
 target_compile_options(ncl_sdk_export PRIVATE -w -fms-extensions)
 target_link_libraries(ncl_sdk_export PUBLIC ncl_tier1 ncl_tier2 tier0 vstdlib)
-
-# ---------------------------------------------------------------------------
-# steam_api (shared, libsteam_api.so) - offline Android stub
-# ---------------------------------------------------------------------------
-add_library(steam_api SHARED
-    "${CMAKE_CURRENT_SOURCE_DIR}/android/steam_api_stub.cpp"
-)
-target_include_directories(steam_api PRIVATE ${SDK_INCLUDE_PATHS})
-target_compile_definitions(steam_api PRIVATE ${SDK_DEFINES})
-target_compile_options(steam_api PRIVATE -w -fms-extensions)
-set_target_properties(steam_api PROPERTIES OUTPUT_NAME "steam_api" PREFIX "lib")
 
 # ---------------------------------------------------------------------------
 # vgui2 (shared, libvgui2.so)
@@ -227,7 +217,7 @@ target_include_directories(vgui2
 )
 target_compile_definitions(vgui2 PRIVATE ${SDK_DEFINES} NOMINMAX)
 target_compile_options(vgui2 PRIVATE -w -fms-extensions)
-target_link_libraries(vgui2 PRIVATE ncl_tier1 ncl_tier2 steam_api tier0 vstdlib log dl m)
+target_link_libraries(vgui2 PRIVATE ncl_tier1 ncl_tier2 tier0 vstdlib log dl m)
 set_target_properties(vgui2 PROPERTIES
     OUTPUT_NAME "vgui2"
     PREFIX "lib"
@@ -445,6 +435,11 @@ file(GLOB GAMEUI_SOURCES
     "${NCL_NEXTCLIENT_DIR}/gameui/src/utils/*.cpp"
 )
 # Browser/ is the CEF/JS API, Windows-only in the public tree.
+# The offline Steam stub is compiled in directly (hidden symbols); no
+# libsteam_api.so is built, linked, packaged or preloaded.
+list(APPEND GAMEUI_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/android/steam_api_stub.cpp"
+)
 
 add_library(gameui SHARED ${GAMEUI_SOURCES})
 target_include_directories(gameui PRIVATE
@@ -469,7 +464,6 @@ target_link_libraries(gameui PRIVATE
     ncl_tier1
     ncl_tier2
     ncl_sdk_export
-    steam_api
     tier0
     vstdlib
     ncl_utils

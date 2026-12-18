@@ -257,18 +257,23 @@ fs_offset_t FS_Read( file_t *file, void *buffer, size_t buffersize )
 #if XASH_ANDROID
 	if( file->android_asset )
 	{
-		if( buffersize == 0 || file->position >= file->real_length )
-			return done;
-
-		count = file->real_length - file->position;
-		if( count > (fs_offset_t)buffersize )
-			count = (fs_offset_t)buffersize;
-
-		nb = AAsset_read( file->android_asset, &((byte *)buffer)[done], count );
-		if( nb > 0 )
+		// AAsset_read() may return a short read for compressed assets even
+		// when more data is available, so keep reading until the requested
+		// range is satisfied or the asset reports EOF/error. A single call
+		// here used to truncate KeyValues/scheme files to the first chunk.
+		while( buffersize > 0 && file->position < file->real_length )
 		{
+			count = file->real_length - file->position;
+			if( count > (fs_offset_t)buffersize )
+				count = (fs_offset_t)buffersize;
+
+			nb = AAsset_read( file->android_asset, &((byte *)buffer)[done], count );
+			if( nb <= 0 )
+				break;
+
 			done += nb;
 			file->position += nb;
+			buffersize -= nb;
 		}
 
 		return done;

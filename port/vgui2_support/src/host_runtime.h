@@ -70,7 +70,6 @@ struct HostRuntime
 	void *modFilesystem;
 	void *modVgui2;
 	void *modGameUI;
-	void *modSteam;
 	void *modVguiSupport;
 
 	/* state */

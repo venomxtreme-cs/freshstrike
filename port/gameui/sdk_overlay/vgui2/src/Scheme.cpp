@@ -7,8 +7,6 @@
 
 #include <cstdio>
 
-#include <steam/steam_api.h>
-
 #include <vgui/VGUI2.h>
 #include <vgui/ISchemeNext.h>
 #include <KeyValues.h>
@@ -23,6 +21,7 @@
 #include "vgui_border.h"
 #include "vgui_internal.h"
 #include "Bitmap.h"
+#include "nk_gameui_log.h"
 
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -274,13 +273,19 @@ IScheme* CSchemeManager::GetIScheme(HScheme scheme)
 {
     if (scheme >= (unsigned long)m_Schemes.Count())
     {
-        AssertOnce(!"Invalid scheme requested.");
-        return NULL;
+        // Never hand a NULL IScheme to callers: several VGUI controls
+        // (Tooltip, Panel::GetSchemeColor) dereference the result directly.
+        // Fall back to the always-valid null scheme at index 0, which answers
+        // every query with defaults and cannot crash.
+        NkGameUiLog("scheme-debug: GetIScheme(%lu) out of range (count=%d) -> null scheme",
+            (unsigned long)scheme, m_Schemes.Count());
+        return m_Schemes.Count() > 0 ? m_Schemes[0] : NULL;
     }
-    else
-    {
-        return m_Schemes[scheme];
-    }
+
+    CScheme* pScheme = m_Schemes[scheme];
+    if (!pScheme)
+        return m_Schemes.Count() > 0 ? m_Schemes[0] : NULL;
+    return pScheme;
 }
 
 //-----------------------------------------------------------------------------
@@ -360,7 +365,7 @@ HScheme CSchemeManager::LoadSchemeFromFileEx(VPANEL sizingPanel, const char* fil
 {
     // Look to see if we've already got this scheme...
     HScheme hScheme = FindLoadedScheme(fileName);
-    Msg("scheme-debug: LoadSchemeFromFileEx '%s' tag='%s' existing=%lu\n",
+    NkGameUiLog("scheme-debug: LoadSchemeFromFileEx '%s' tag='%s' existing=%lu\n",
         fileName ? fileName : "(null)", tag ? tag : "(null)", (unsigned long)hScheme);
     if (hScheme != 0)
     {
@@ -377,22 +382,22 @@ HScheme CSchemeManager::LoadSchemeFromFileEx(VPANEL sizingPanel, const char* fil
 
     // look first in skins directory
     bool result = data->LoadFromFile(g_pFullFileSystem, fileName, "SKIN");
-    Msg("scheme-debug: '%s' load SKIN -> %d\n", fileName, result ? 1 : 0);
+    NkGameUiLog("scheme-debug: '%s' load SKIN -> %d\n", fileName, result ? 1 : 0);
     if (!result)
     {
         result = data->LoadFromFile(g_pFullFileSystem, fileName, "GAME");
-        Msg("scheme-debug: '%s' load GAME -> %d\n", fileName, result ? 1 : 0);
+        NkGameUiLog("scheme-debug: '%s' load GAME -> %d\n", fileName, result ? 1 : 0);
         if (!result)
         {
             // look in any directory
             result = data->LoadFromFile(g_pFullFileSystem, fileName, NULL);
-            Msg("scheme-debug: '%s' load NULL -> %d\n", fileName, result ? 1 : 0);
+            NkGameUiLog("scheme-debug: '%s' load NULL -> %d\n", fileName, result ? 1 : 0);
         }
     }
 
     if (!result || !KeyValuesHasSchemeData(data))
     {
-        Msg("scheme-debug: '%s' unusable scheme data (loaded=%d)\n", fileName ? fileName : "(null)", result ? 1 : 0);
+        NkGameUiLog("scheme-debug: '%s' unusable scheme data (loaded=%d)\n", fileName ? fileName : "(null)", result ? 1 : 0);
         data->deleteThis();
         return 0;
     }
@@ -402,9 +407,9 @@ HScheme CSchemeManager::LoadSchemeFromFileEx(VPANEL sizingPanel, const char* fil
     {
         topKeys++;
         if (topKeys <= 8)
-            Msg("scheme-debug: '%s' topkey '%s'\n", fileName, k->GetName());
+            NkGameUiLog("scheme-debug: '%s' topkey '%s'\n", fileName, k->GetName());
     }
-    Msg("scheme-debug: '%s' top keys=%d\n", fileName, topKeys);
+    NkGameUiLog("scheme-debug: '%s' top keys=%d\n", fileName, topKeys);
 
     CScheme* newScheme = new CScheme();
     newScheme->LoadFromFile(sizingPanel, fileName, tag, data);
@@ -580,7 +585,7 @@ SchemeEntryTranslation_t g_SchemeTranslation[] =
 void CScheme::LoadFromFile(VPANEL sizingPanel, const char* inFilename, const char* inTag, KeyValues* inKeys)
 {
     Q_strncpy(fileName, inFilename, sizeof(fileName));
-    Msg("scheme-debug: CScheme::LoadFromFile '%s' tag='%s' keys=%p\n",
+    NkGameUiLog("scheme-debug: CScheme::LoadFromFile '%s' tag='%s' keys=%p\n",
         inFilename ? inFilename : "(null)", inTag ? inTag : "(null)", (void*)inKeys);
 
     m_SizingPanel = sizingPanel;
@@ -639,7 +644,7 @@ void CScheme::LoadFonts()
     int fontEntries = 0;
     for (KeyValues* k = fontsKey->GetFirstSubKey(); k; k = k->GetNextKey())
         fontEntries++;
-    Msg("scheme-debug: LoadFonts '%s' tag='%s' fontsKey=%p entries=%d\n",
+    NkGameUiLog("scheme-debug: LoadFonts '%s' tag='%s' fontsKey=%p entries=%d\n",
         fileName, tag, (void*)fontsKey, fontEntries);
 
     // add our custom fonts
@@ -661,7 +666,7 @@ void CScheme::LoadFonts()
             bool proportionalFont = static_cast<bool>(i);
             const char* fontName = GetMungedFontName(kv->GetName(), tag, proportionalFont); // first time it adds a normal font, and then a proportional one
             HFont font = g_pSurfaceNext->CreateFont();
-            Msg("scheme-debug: LoadFonts entry '%s' prop=%d munged='%s' font=%lu\n",
+            NkGameUiLog("scheme-debug: LoadFonts entry '%s' prop=%d munged='%s' font=%lu\n",
                 kv->GetName(), i, fontName, (unsigned long)font);
             int j = m_FontAliases.AddToTail();
             m_FontAliases[j]._fontName = fontName;
@@ -680,6 +685,10 @@ void CScheme::LoadFonts()
 //-----------------------------------------------------------------------------
 void CScheme::ReloadFontGlyphs()
 {
+    // The null scheme (index 0) has no backing KeyValues; nothing to reload.
+    if (!m_pData)
+        return;
+
     // get our current resolution
     if (m_SizingPanel != 0)
     {
@@ -927,7 +936,10 @@ void CScheme::Shutdown(bool full)
 //-----------------------------------------------------------------------------
 HScheme CSchemeManager::GetDefaultScheme()
 {
-    return 1;
+    // Only report scheme 1 when a real scheme has actually been loaded.
+    // Returning 1 unconditionally made GetIScheme(1) hit the out-of-range
+    // path before the theme scheme existed, which left panels with NULL.
+    return m_Schemes.Count() > 1 ? 1 : 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -935,14 +947,17 @@ HScheme CSchemeManager::GetDefaultScheme()
 //-----------------------------------------------------------------------------
 HScheme CSchemeManager::GetScheme(const char* tag)
 {
-    for (int i = 1; i < m_Schemes.Count(); i++)
+    if (tag)
     {
-        if (!stricmp(tag, m_Schemes[i]->GetName()))
+        for (int i = 1; i < m_Schemes.Count(); i++)
         {
-            return i;
+            if (!stricmp(tag, m_Schemes[i]->GetName()))
+            {
+                return i;
+            }
         }
     }
-    return 1; // default scheme
+    return GetDefaultScheme(); // default scheme (0 = null scheme if none loaded)
 }
 
 int CSchemeManager::GetProportionalScaledValue_(int rootWide, int rootTall, int normalizedValue)
@@ -986,7 +1001,7 @@ int CSchemeManager::GetProportionalNormalizedValue(int scaledValue)
 HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char* pathID, const char* tag)
 {
     constexpr int SCHEME_VERSION = 2;
-    Msg("scheme-debug: LoadSchemeFromFilePath '%s' pathID='%s'\n",
+    NkGameUiLog("scheme-debug: LoadSchemeFromFilePath '%s' pathID='%s'\n",
         fileName ? fileName : "(null)", pathID ? pathID : "(null)");
 
     char fileNameComp[256];
@@ -1002,7 +1017,7 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
 
     bool compiledLoaded = compiled->LoadFromFile(g_pFullFileSystem, fileNameComp, pathID);
     bool compiledHasData = compiledLoaded && KeyValuesHasSchemeData(compiled);
-    Msg("scheme-debug: compiled '%s' load=%d data=%d\n", fileNameComp, compiledLoaded ? 1 : 0, compiledHasData ? 1 : 0);
+    NkGameUiLog("scheme-debug: compiled '%s' load=%d data=%d\n", fileNameComp, compiledLoaded ? 1 : 0, compiledHasData ? 1 : 0);
     if (compiledLoaded)
     {
         // Check modification date and version
@@ -1044,14 +1059,14 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
 
     if (bNeedRecompile)
     {
-        Msg(_T("LoadSchemeFromFile: '%s' has changed, will be recompiled.\n"), fileName);
+        NkGameUiLog("scheme-debug: LoadSchemeFromFile: '%s' has changed, will be recompiled.", fileName);
 
         // Load original file
         KeyValuesAD orig(new KeyValues("Scheme"));
         std::set<std::string> includeList;
 
         bool loaded = orig->LoadFromFile(g_pFullFileSystem, fileName, pathID, &includeList);
-        Msg("scheme-debug: raw '%s' pathID load=%d\n", fileName, loaded ? 1 : 0);
+        NkGameUiLog("scheme-debug: raw '%s' pathID load=%d\n", fileName, loaded ? 1 : 0);
 
         if (!loaded && pathID)
         {
@@ -1059,7 +1074,7 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
             // every path id; retry through the regular search paths.
             includeList.clear();
             loaded = orig->LoadFromFile(g_pFullFileSystem, fileName, nullptr, &includeList);
-            Msg("scheme-debug: raw '%s' null load=%d\n", fileName, loaded ? 1 : 0);
+            NkGameUiLog("scheme-debug: raw '%s' null load=%d\n", fileName, loaded ? 1 : 0);
         }
 
         if (loaded && KeyValuesHasSchemeData(orig))
@@ -1089,13 +1104,12 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
             V_ExtractFilePath(fileName, dir, sizeof(dir));
             g_pFullFileSystem->CreateDirHierarchy(dir, pathID);
             bool saved = orig->SaveToFile(g_pFullFileSystem, fileNameComp, pathID);
-            Msg("scheme-debug: SaveToFile '%s' -> %d\n", fileNameComp, saved ? 1 : 0);
+            NkGameUiLog("scheme-debug: SaveToFile '%s' -> %d\n", fileNameComp, saved ? 1 : 0);
             compiledCacheValid = saved && KeyValuesHasSchemeData(orig);
         }
         else
         {
-            Msg("scheme-debug: raw '%s' failed\n", fileName);
-            Error(_T("LoadSchemeFromFile: Failed to open '%s'\n"), fileName);
+            NkGameUiLog("scheme-debug: raw '%s' failed", fileName);
             return NULL_HANDLE;
         }
     }
@@ -1105,7 +1119,7 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
     if (compiledCacheValid)
     {
         scheme = LoadSchemeFromFile(fileNameComp, tag);
-        Msg("scheme-debug: compiled scheme handle=%lu\n", (unsigned long)scheme);
+        NkGameUiLog("scheme-debug: compiled scheme handle=%lu\n", (unsigned long)scheme);
     }
 
     if (!scheme)
@@ -1113,7 +1127,7 @@ HScheme CSchemeManager::LoadSchemeFromFilePath(const char* fileName, const char*
         // The compiled cache is an optimisation; when it cannot be written or
         // found, load the raw scheme resource directly.
         scheme = LoadSchemeFromFile(fileName, tag);
-        Msg("scheme-debug: raw scheme handle=%lu\n", (unsigned long)scheme);
+        NkGameUiLog("scheme-debug: raw scheme handle=%lu\n", (unsigned long)scheme);
     }
 
     return scheme;
@@ -1178,6 +1192,8 @@ int CSchemeManager::GetProportionalNormalizedValueEx(HScheme scheme, int scaledV
 //-----------------------------------------------------------------------------
 const char* CScheme::GetResourceString(const char* stringName)
 {
+    if (!m_pkvBaseSettings || !stringName)
+        return "";
     return m_pkvBaseSettings->GetString(stringName);
 }
 
@@ -1247,6 +1263,9 @@ void CSchemeManager::DeleteImage(const char* pImageName)
 //-----------------------------------------------------------------------------
 IBorder* CScheme::GetBorder(const char* borderName)
 {
+    if (!borderName)
+        return m_pBaseBorder;
+
     int symbol = KeyValuesSystem()->GetSymbolForString(borderName);
     for (int i = 0; i < m_BorderList.Count(); i++)
     {
@@ -1324,6 +1343,9 @@ static const char* ResolveMissingSchemeFont(const char* fontName)
 
 HFont CScheme::GetFont(const char* fontName, bool proportional)
 {
+    if (!fontName)
+        return 0;
+
     const char* munged = GetMungedFontName(fontName, tag, proportional);
     HFont result = FindFontInAliasList(munged);
     if (!result && fontName)
@@ -1338,7 +1360,7 @@ HFont CScheme::GetFont(const char* fontName, bool proportional)
     if (s_getFontLogs < 24)
     {
         s_getFontLogs++;
-        Msg("scheme-debug: GetFont '%s' prop=%d tag='%s' munged='%s' -> %lu (aliases=%d)\n",
+        NkGameUiLog("scheme-debug: GetFont '%s' prop=%d tag='%s' munged='%s' -> %lu (aliases=%d)\n",
             fontName ? fontName : "(null)", proportional ? 1 : 0, tag, munged,
             (unsigned long)result, m_FontAliases.Count());
     }
@@ -1368,6 +1390,9 @@ const char* CScheme::GetMungedFontName(const char* fontName, const char* scheme,
 //-----------------------------------------------------------------------------
 Color CScheme::GetColor(const char* colorName, Color defaultColor)
 {
+    if (!colorName)
+        return defaultColor;
+
     const char* pchT = LookupSchemeSetting(colorName);
     if (!pchT)
         return defaultColor;
@@ -1384,6 +1409,9 @@ Color CScheme::GetColor(const char* colorName, Color defaultColor)
 //-----------------------------------------------------------------------------
 const char* CScheme::LookupSchemeSetting(const char* pchSetting)
 {
+    if (!pchSetting)
+        return NULL;
+
     // try parse out the color
     int r, g, b, a = 0;
     int res = sscanf(pchSetting, "%d %d %d %d", &r, &g, &b, &a);
@@ -1393,12 +1421,12 @@ const char* CScheme::LookupSchemeSetting(const char* pchSetting)
     }
 
     // check the color area first
-    const char* colStr = m_pkvColors->GetString(pchSetting, NULL);
+    const char* colStr = m_pkvColors ? m_pkvColors->GetString(pchSetting, NULL) : NULL;
     if (colStr)
         return colStr;
 
     // check base settings
-    colStr = m_pkvBaseSettings->GetString(pchSetting, NULL);
+    colStr = m_pkvBaseSettings ? m_pkvBaseSettings->GetString(pchSetting, NULL) : NULL;
     if (colStr)
     {
         return LookupSchemeSetting(colStr);
@@ -1412,7 +1440,9 @@ const char* CScheme::LookupSchemeSetting(const char* pchSetting)
 //-----------------------------------------------------------------------------
 int CScheme::GetMinimumFontHeightForCurrentLanguage()
 {
-    const char* user_language = SteamApps()->GetCurrentGameLanguage();
+    // No Steam client/overlay on Android: resolve the offline language
+    // directly instead of querying ISteamApps.
+    const char* user_language = "english";
 
     if (!stricmp(user_language, "korean")
         || !stricmp(user_language, "tchinese")

@@ -108,7 +108,8 @@ build-arm64/libvgui2_support.so
 Verified with `llvm-nm -D --defined-only` and `elf_info.py`; the build is the CMake project in
 `port/` (`docs/README.md` has the command lines).
 
-What our host does today: loads `libfilesystem_stdio` + `libvgui2` + `libsteam_api`, resolves the
+What our host does today: loads `libfilesystem_stdio` + `libvgui2` (no Steam library is loaded;
+the offline Steam stand-in lives inside `libGameUI.so`), resolves the
 10 VGUI2 interfaces through their factories, loads `libGameUI.so` and drives `GameUI007`
 (`Initialize(factories,3)`, `Start(engfuncs,0,NULL)`), and forwards paint/input.
 

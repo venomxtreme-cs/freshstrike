@@ -222,8 +222,7 @@ jobs:
               "$build/shims/vstdlib/libvstdlib.so" \
               "$build/gameui/libGameUI.so" \
               "$build/gameui/libvgui2.so" \
-              "$build/gameui/libvgui2_support.so" \
-              "$build/gameui/libsteam_api.so"; do
+              "$build/gameui/libvgui2_support.so"; do
               [ -f "$so" ] || { echo "missing built library: $so"; exit 1; }
               cp -v "$so" "$dest/"
             done
@@ -323,7 +322,8 @@ jobs:
           reqs=""
           for abi in ${ABI}; do
             reqs="$reqs --require lib/${abi}/libvgui2_support.so --require lib/${abi}/libtier0.so --require lib/${abi}/libvstdlib.so --require lib/${abi}/libxash.so --require lib/${abi}/libfilesystem_stdio.so"
-            reqs="$reqs --require lib/${abi}/libGameUI.so --require lib/${abi}/libvgui2.so --require lib/${abi}/libsteam_api.so"
+            reqs="$reqs --require lib/${abi}/libGameUI.so --require lib/${abi}/libvgui2.so"
+            reqs="$reqs --forbid lib/${abi}/libsteam_api.so"
           done
           python3 tools/ci/apk_manifest.py "$apk" $reqs
 
@@ -501,8 +501,7 @@ jobs:
               "$build/shims/vstdlib/libvstdlib.so" \
               "$build/gameui/libGameUI.so" \
               "$build/gameui/libvgui2.so" \
-              "$build/gameui/libvgui2_support.so" \
-              "$build/gameui/libsteam_api.so"; do
+              "$build/gameui/libvgui2_support.so"; do
               [ -f "$so" ] || { echo "missing built library: $so"; exit 1; }
               cp -v "$so" "$dest/"
             done
@@ -625,7 +624,8 @@ jobs:
           reqs=""
           for abi in ${ABI}; do
             reqs="$reqs --require lib/${abi}/libvgui2_support.so --require lib/${abi}/libtier0.so --require lib/${abi}/libvstdlib.so"
-            reqs="$reqs --require lib/${abi}/libGameUI.so --require lib/${abi}/libvgui2.so --require lib/${abi}/libsteam_api.so"
+            reqs="$reqs --require lib/${abi}/libGameUI.so --require lib/${abi}/libvgui2.so"
+            reqs="$reqs --forbid lib/${abi}/libsteam_api.so"
           done
           reqs="$reqs --require assets/resource/nextclient_english.txt --require assets/Resource/nextclient_english.txt"
           reqs="$reqs --require assets/resource/nextclient_fallback_english.txt --require assets/Resource/nextclient_fallback_english.txt"
