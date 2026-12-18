@@ -20,7 +20,9 @@
     _ZTV20CUniformRandomStream;
 
     /* static libc++/libc++abi runtime the NCL modules resolve against
-       (same role libvstdlib.so plays in the reference APK) */
+       (same role libvstdlib.so plays in the reference APK); vstdlib_compat.cpp
+       keeps the archive members alive for the version script */
+    __vstdlib_runtime_symbols;
     _Z*;
     __cxa*;
     __gxx*;

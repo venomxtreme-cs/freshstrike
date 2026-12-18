@@ -154,11 +154,6 @@ set_target_properties(vstdlib PROPERTIES
 target_link_options(vstdlib PRIVATE
     -static-libstdc++
     "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/vstdlib.map"
-    # Force the static libc++abi / builtins members that define the
-    # exception/RTTI and emulated-TLS helpers the NCL libraries import from
-    # libvstdlib.so (nothing in vstdlib itself references them otherwise).
-    -Wl,-u,__dynamic_cast
-    -Wl,-u,__emutls_get_address
 )
 # The version script already exports the intended libc++ runtime symbols;
 # --exclude-libs keeps the private tier1 archive out of .dynsym completely.

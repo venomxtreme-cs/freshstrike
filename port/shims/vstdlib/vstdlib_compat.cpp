@@ -234,3 +234,33 @@ VSTDLIB_COMPAT_EXPORT NclICommandLine *CommandLine()
 }
 
 } // extern "C"
+
+// ---------------------------------------------------------------------------
+// static runtime keep-alive
+//
+// The NCL libraries resolve __dynamic_cast and __emutls_get_address from
+// libvstdlib.so (as they do in the reference APK), but nothing in vstdlib
+// itself references them and the NDK link runs with --gc-sections. These
+// exported references force the static libc++abi / compiler-rt archive
+// members to be linked and kept alive; vstdlib.map exports their symbols.
+// ---------------------------------------------------------------------------
+
+extern "C" void __ncl_dynamic_cast_symbol() __asm__( "__dynamic_cast" );
+extern "C" void __ncl_emutls_get_address_symbol() __asm__( "__emutls_get_address" );
+
+extern "C" {
+
+VSTDLIB_COMPAT_EXPORT const void *__vstdlib_runtime_symbols( int index )
+{
+	switch ( index )
+	{
+	case 0:
+		return reinterpret_cast<const void *>( &__ncl_dynamic_cast_symbol );
+	case 1:
+		return reinterpret_cast<const void *>( &__ncl_emutls_get_address_symbol );
+	default:
+		return nullptr;
+	}
+}
+
+} // extern "C"
