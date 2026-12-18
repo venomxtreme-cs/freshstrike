@@ -24,7 +24,10 @@ on its `main` branch:
 * `BUILD_INFO.txt` / `README.md` — source commit, workflow run link, ABIs and build time
 
 Each publish is a fresh orphan commit force-pushed to `main`, so the repo always holds
-the latest pair without accumulating APK history. The push authenticates with a
+the latest pair without accumulating APK history. The generated README tells users to
+install **both** APKs, because the engine APK owns the running
+`libvgui2_support.so`/`libGameUI.so` stack and updating only the CS 1.6 client launcher
+cannot update GameUI. The push authenticates with a
 read-write deploy key scoped to `freshstrike-private` only, stored as the
 `FRESHSTRIKE_PRIVATE_DEPLOY_KEY` secret in the public repo. Keeping the build in the
 public repo avoids the private-repo Actions billing block; the private repo is only the
@@ -75,9 +78,16 @@ The workflow builds the pinned upstream trees, then overlays this repo on top be
    `server/sv_cmds.c` dedicated-only operator pause commands, `ref/gl/gl_opengl.c`
    GLES texture-unit query fix, and `tools/ci/patch_sdl_android.py` (patching
    SDL's `Android_GLES_SwapWindow` to recover from a recreated EGL surface).
-3. **`overlay/cs16-client/`** — copied over the game tree if present: `cl_dll/nk` HUD suite,
-   `mainui_cpp` `Nk*` pages, client hooks, and `cl_dll/particleman/CFrustum.cpp`
-   (`GL_PROJECTION_MATRIX` fixed to `0x0BA7`).
+3. **`overlay/cs16-client/`** - copied over the game tree if present: `cl_dll/nk` HUD suite,
+   `mainui_cpp` `Nk*` pages, client hooks, `cl_dll/particleman/CFrustum.cpp`
+   (`GL_PROJECTION_MATRIX` fixed to `0x0BA7`), and the Android launcher guard
+   (`android/app/src/main/java/su/xash/cs16client/EngineGuard.java`,
+   `MainActivity.java`, `CZeroActivity.java`). Because Xash3D loads GameUI libraries
+   from the engine APK, the launcher refuses to start an engine older than
+   `versionCode` 42790979 (the first build with the new GameUI stack) and shows a
+   dialog telling the user to install `app-continuous.apk`. `HostStartupImpl` also logs
+   `FreshStrike build=<commit> host=<path>` so `nextclient_gameui.log` identifies the
+   exact host library and source build that actually ran.
 
 Until those overlay directories exist, the jobs still build: pinned upstream + our `port/`
 libraries. So the pipeline is green from day one and each ported module is picked up the moment

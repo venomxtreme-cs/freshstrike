@@ -717,6 +717,16 @@ jobs:
             echo
             echo "Latest APKs built from source by the public CI in \`venomxtreme-cs/freshstrike\`."
             echo
+            echo "## Install both APKs"
+            echo
+            echo "Xash3D loads the GameUI libraries from the engine APK, so updating only the CS 1.6 client APK cannot update GameUI."
+            echo
+            echo "1. Download and install \`app-continuous.apk\` (Xash3D FWGS engine, package \`su.xash.engine.test\`). This APK is required."
+            echo "2. Download and install \`app-git-release.apk\` (CS 1.6 client, package \`su.xash.cs16client.freshstrike\`)."
+            echo "3. Open the CS 1.6 client. If the installed engine is older than this build, the client blocks launch and tells you to update \`app-continuous.apk\`."
+            echo
+            echo "## Build metadata"
+            echo
             echo "- source commit: \`${GITHUB_SHA}\`"
             echo "- workflow run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
             echo "- built (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"

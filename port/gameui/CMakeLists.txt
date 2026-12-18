@@ -516,6 +516,28 @@ target_include_directories(vgui2_support PRIVATE
 )
 
 target_compile_definitions(vgui2_support PRIVATE ${SDK_DEFINES} NOMINMAX)
+
+# FreshStrike source commit for runtime diagnostics. GITHUB_SHA is set in
+# Actions; local builds fall back to git, and "unknown" keeps source archives
+# compiling.
+set(FRESHSTRIKE_BUILD_ID "")
+if(DEFINED ENV{GITHUB_SHA} AND NOT "$ENV{GITHUB_SHA}" STREQUAL "")
+    string(SUBSTRING "$ENV{GITHUB_SHA}" 0 12 FRESHSTRIKE_BUILD_ID)
+else()
+    execute_process(
+        COMMAND git rev-parse --short=12 HEAD
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../.."
+        OUTPUT_VARIABLE FRESHSTRIKE_BUILD_ID
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_QUIET
+    )
+endif()
+if(NOT FRESHSTRIKE_BUILD_ID)
+    set(FRESHSTRIKE_BUILD_ID "unknown")
+endif()
+target_compile_definitions(vgui2_support PRIVATE
+    FRESHSTRIKE_BUILD_COMMIT="${FRESHSTRIKE_BUILD_ID}"
+)
 target_compile_features(vgui2_support PRIVATE cxx_std_23)
 target_compile_options(vgui2_support PRIVATE -fexceptions -frtti -fms-extensions -w)
 target_link_libraries(vgui2_support PRIVATE dl log m)

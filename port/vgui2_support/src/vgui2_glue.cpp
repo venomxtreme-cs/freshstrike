@@ -13,6 +13,10 @@
 #include "vgui2_log.h"
 #include "nk_export.h"
 
+#ifndef FRESHSTRIKE_BUILD_COMMIT
+#define FRESHSTRIKE_BUILD_COMMIT "unknown"
+#endif
+
 HostRuntime g_host;
 
 static HostSurface *g_hostSurface;
@@ -56,6 +60,20 @@ static int FindLoadedLibraryCb( struct dl_phdr_info *info, size_t size, void *da
 		return 1;
 	}
 	return 0;
+}
+
+static const char *HostModulePath( void )
+{
+	static char s_path[1024];
+	if( !s_path[0] )
+	{
+		LoadedLookup lookup;
+		lookup.soname = "libvgui2_support.so";
+		lookup.path[0] = '\0';
+		dl_iterate_phdr( FindLoadedLibraryCb, &lookup );
+		snprintf( s_path, sizeof( s_path ), "%s", lookup.path[0] ? lookup.path : "(unknown)" );
+	}
+	return s_path;
 }
 
 /* dlopen a library that the engine (or another module) already mapped, using
@@ -422,6 +440,7 @@ static void HostStartupImpl( const char *clientlib, int width, int height )
 
 	NkLog( "HostStartupImpl: clientlib=%s %dx%d engfuncs=%p", clientlib ? clientlib : "(null)", width, height,
 		(void *)g_host.engfuncs );
+	NkLog( "HostStartupImpl: FreshStrike build=%s host=%s", FRESHSTRIKE_BUILD_COMMIT, HostModulePath() );
 	NkLog( "HostStartupImpl: XASH3D_GAMELIBDIR=%s", getenv( "XASH3D_GAMELIBDIR" ) ? getenv( "XASH3D_GAMELIBDIR" ) : "(unset)" );
 	NkLog( "HostStartupImpl: XASH3D_ENGINELIBDIR=%s", getenv( "XASH3D_ENGINELIBDIR" ) ? getenv( "XASH3D_ENGINELIBDIR" ) : "(unset)" );
 	NkLog( "HostStartupImpl: haveDrawApi=%d", g_host.haveDrawApi ? 1 : 0 );
