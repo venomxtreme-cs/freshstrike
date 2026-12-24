@@ -1,4 +1,11 @@
-# How to make NextClient GameUI run inside Xash (the way the dev did it)
+# How to make GameUI run inside Xash (the way the dev did it)
+
+> **Shipped build note:** FreshStrike now packages `port/gameui10210` — the full
+> Valve GameUI 10210 source (`V3tR1l1oN/GameUI-10210` @ `86ff094`, 129 GameUI/vgui2
+> sources + support sources) built as `libGameUI.so` — instead of the partial
+> NextClient GameUI. The host/engine contract below is unchanged; `GameUI007` and
+> the stock dialogs/career UI now come from GameUI 10210, while the engine/host,
+> `libtier0`/`libvstdlib` shims and `libvgui2` stay layered underneath.
 
 This is the working recipe derived from `CS16Client_1.35` + `Xash3D FWGS 0.21-a4d4155`.
 Three layers have to agree: **engine**, **host library**, **GameUI module**.

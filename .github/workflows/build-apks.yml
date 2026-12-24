@@ -38,6 +38,8 @@ env:
   CS16_SHA: bb60674c120ae9bf8fa7854018bea8a77e71c17f
   # NextClient GameUI + vgui2 sources (public upstreams, built by port/gameui)
   NEXTCLIENT_SHA: 1b0c7bd4593ea7e59479b584c47c8cf6939ed3f4
+  # Full Valve GameUI 10210 source (GoldSrc GameUI + vgui2 controls + career UI)
+  GAMEUI10210_SHA: 86ff094c09951794f41b2712e5ee9a0e106ee5d5
   NCL_SDK_SHA: 795021995fe9b0ef94fb0cbc1cb6fb269372011b
   TAOCPP_JSON_SHA: 330129305f15fbfba5e0716db25e245f0b4d8b0f
   PEGTL_SHA: d59d07a84cd437e2047c8303387c274587698aa9
@@ -177,6 +179,11 @@ jobs:
           git -C "$RUNNER_TEMP/ncl/NextClient" fetch -q --depth 1 --filter=blob:none \
             https://github.com/CS-NextClient/NextClient.git "$NEXTCLIENT_SHA"
           git -C "$RUNNER_TEMP/ncl/NextClient" checkout -q FETCH_HEAD
+          # Full Valve GameUI 10210 tree (complete GameUI + vgui2 controls +
+          # career/demo UI + support sources); becomes the shipped libGameUI.so.
+          mkdir -p "$RUNNER_TEMP/ncl/GameUI-10210"
+          fetch_pin https://github.com/V3tR1l1oN/GameUI-10210.git \
+            "$RUNNER_TEMP/ncl/GameUI-10210" "$GAMEUI10210_SHA"
           mkdir -p "$RUNNER_TEMP/ncl/sdk" "$RUNNER_TEMP/ncl/taocpp-json" "$RUNNER_TEMP/ncl/PEGTL" "$RUNNER_TEMP/ncl/concurrencpp"
           fetch_pin https://github.com/CS-NextClient/ncl-hl1-source-sdk.git "$RUNNER_TEMP/ncl/sdk" "$NCL_SDK_SHA"
           fetch_pin https://github.com/taocpp/json.git "$RUNNER_TEMP/ncl/taocpp-json" "$TAOCPP_JSON_SHA"
@@ -202,6 +209,7 @@ jobs:
             cmake -B "$RUNNER_TEMP/port-xash-$abi" -S port -G Ninja \
               -DXASH_ENGINE_ROOT="$RUNNER_TEMP/xash" \
               -DNEXTCLIENT_ROOT="$RUNNER_TEMP/ncl/NextClient" \
+              -DGAMEUI10210_ROOT="$RUNNER_TEMP/ncl/GameUI-10210" \
               -DNCL_SDK_SOURCE_ROOT="$RUNNER_TEMP/ncl/sdk" \
               -DTAOCPP_JSON_ROOT="$RUNNER_TEMP/ncl/taocpp-json" \
               -DTAOCPP_PEGTL_ROOT="$RUNNER_TEMP/ncl/PEGTL" \
@@ -220,7 +228,7 @@ jobs:
             for so in \
               "$build/shims/tier0/libtier0.so" \
               "$build/shims/vstdlib/libvstdlib.so" \
-              "$build/gameui/libGameUI.so" \
+              "$build/gameui10210/libGameUI.so" \
               "$build/gameui/libvgui2.so" \
               "$build/gameui/libvgui2_support.so"; do
               [ -f "$so" ] || { echo "missing built library: $so"; exit 1; }
@@ -462,6 +470,11 @@ jobs:
             https://github.com/CS-NextClient/NextClient.git "$NEXTCLIENT_SHA"
           git -C "$RUNNER_TEMP/ncl/NextClient" checkout -q FETCH_HEAD
           git -C "$RUNNER_TEMP/ncl/NextClient" lfs pull
+          # Full Valve GameUI 10210 tree (complete GameUI + vgui2 controls +
+          # career/demo UI + support sources); becomes the shipped libGameUI.so.
+          mkdir -p "$RUNNER_TEMP/ncl/GameUI-10210"
+          fetch_pin https://github.com/V3tR1l1oN/GameUI-10210.git \
+            "$RUNNER_TEMP/ncl/GameUI-10210" "$GAMEUI10210_SHA"
           mkdir -p "$RUNNER_TEMP/ncl/sdk" "$RUNNER_TEMP/ncl/taocpp-json" "$RUNNER_TEMP/ncl/PEGTL" "$RUNNER_TEMP/ncl/concurrencpp"
           fetch_pin https://github.com/CS-NextClient/ncl-hl1-source-sdk.git "$RUNNER_TEMP/ncl/sdk" "$NCL_SDK_SHA"
           fetch_pin https://github.com/taocpp/json.git "$RUNNER_TEMP/ncl/taocpp-json" "$TAOCPP_JSON_SHA"
@@ -487,6 +500,7 @@ jobs:
             cmake -B "$RUNNER_TEMP/port-cs16-$abi" -S port -G Ninja \
               -DXASH_ENGINE_ROOT="$RUNNER_TEMP/xash" \
               -DNEXTCLIENT_ROOT="$RUNNER_TEMP/ncl/NextClient" \
+              -DGAMEUI10210_ROOT="$RUNNER_TEMP/ncl/GameUI-10210" \
               -DNCL_SDK_SOURCE_ROOT="$RUNNER_TEMP/ncl/sdk" \
               -DTAOCPP_JSON_ROOT="$RUNNER_TEMP/ncl/taocpp-json" \
               -DTAOCPP_PEGTL_ROOT="$RUNNER_TEMP/ncl/PEGTL" \
@@ -504,7 +518,7 @@ jobs:
             for so in \
               "$build/shims/tier0/libtier0.so" \
               "$build/shims/vstdlib/libvstdlib.so" \
-              "$build/gameui/libGameUI.so" \
+              "$build/gameui10210/libGameUI.so" \
               "$build/gameui/libvgui2.so" \
               "$build/gameui/libvgui2_support.so"; do
               [ -f "$so" ] || { echo "missing built library: $so"; exit 1; }
@@ -567,6 +581,11 @@ jobs:
           [ -d "$assets/resource" ] || { echo "missing staged resource tree"; exit 1; }
           rm -rf "$assets/Resource"
           cp -a "$assets/resource" "$assets/Resource"
+          # Stock Valve UI sounds live under sound/UI; the engine asks for
+          # sound/ui on a case-sensitive APK filesystem.
+          [ -d "$assets/sound/UI" ] || { echo "missing staged sound/UI tree"; exit 1; }
+          rm -rf "$assets/sound/ui"
+          cp -a "$assets/sound/UI" "$assets/sound/ui"
           for req in \
             Resource/GameMenu.res resource/GameMenu.res \
             Resource/BackgroundLayout.txt resource/background/800_1_a_loading.tga \
@@ -583,7 +602,37 @@ jobs:
             resource/OptionsSubMiscellaneous.res Resource/OptionsSubMiscellaneous.res \
             resource/OptionsSubAudio.res Resource/OptionsSubAudio.res \
             resource/MultiplayerAdvancedDialog.res Resource/MultiplayerAdvancedDialog.res \
-            resource/GameLogo.res Resource/GameLogo.res; do
+            resource/GameLogo.res Resource/GameLogo.res \
+            resource/BackgroundLayout.txt Resource/BackgroundLayout.txt \
+            resource/HD_BackgroundLayout.txt Resource/HD_BackgroundLayout.txt \
+            resource/BackgroundScheme.txt Resource/BackgroundScheme.txt \
+            resource/background/800_1_a_loading.tga resource/background/1280_1_a_loading.tga \
+            resource/CareerBoxDifficulty.res Resource/CareerBoxDifficulty.res \
+            resource/CareerProfileFrame.res Resource/CareerProfileFrame.res \
+            resource/CareerMapFrame.res Resource/CareerMapFrame.res \
+            resource/career_points.tga Resource/career_points.tga \
+            resource/cs_logo.tga Resource/cs_logo.tga \
+            resource/DialogHelpIngame.res Resource/DialogHelpIngame.res \
+            resource/UI/BuyMenu.res Resource/UI/BuyMenu.res \
+            resource/UI/MainBuyMenu.res Resource/UI/MainBuyMenu.res \
+            resource/UI/CareerBackgroundMenu.res Resource/UI/CareerBackgroundMenu.res \
+            resource/czero_english.txt Resource/czero_english.txt \
+            resource/gameui_french.txt Resource/gameui_french.txt \
+            resource/cstrike_russian.txt Resource/cstrike_russian.txt \
+            resource/valve_spanish.txt Resource/valve_spanish.txt \
+            platform/resource/platform_french.txt platform/resource/vgui_russian.txt \
+            platform/Friends/trackerui_english.txt platform/Friends/TrackerDialog.res \
+            platform/Friends/friendsrefreshlogindialog.res \
+            servers/serverbrowser_french.txt servers/InternetGamesPage_Filters.res \
+            platform/servers/serverbrowser_russian.txt platform/servers/Regions.vdf \
+            platform/servers/VACBannedConnRefusedDialog.res \
+            gfx/vgui/CS_logo.tga gfx/vgui/crosshair.tga gfx/vgui/m4a1.tga \
+            gfx/vgui/fonts/800_Basic\ Text.tga \
+            gfx/career/weapons/640_ak47.tga gfx/career/round_corner_nw.tga \
+            gfx/career/medals/Medal.01_Active.tga \
+            gfx/thumbnails/maps/de_dust2_cz.tga gfx/thumbnails/skins/arctic.tga \
+            gfx/shell/colors.lst gfx/shell/kb_act.lst gfx/shell/splash.bmp \
+            sound/UI/buttonclick.wav sound/ui/buttonclick.wav; do
             [ -f "$assets/$req" ] || { echo "missing staged asset: $req"; find "$assets" -name "$(basename "$req")" | head -5; exit 1; }
           done
           echo "nextclient assets: $(find "$assets" -type f | wc -l) files"
@@ -652,6 +701,21 @@ jobs:
           reqs="$reqs --require assets/servers/DialogServerBrowser.res --require assets/Servers/DialogServerBrowser.res"
           reqs="$reqs --require assets/Resource/gameui_english.txt --require assets/resource/platform_english.txt"
           reqs="$reqs --require assets/Resource/schemes/TrackerScheme_ClassicPlus.res"
+          reqs="$reqs --require assets/Resource/BackgroundScheme.txt --require assets/Resource/HD_BackgroundLayout.txt"
+          reqs="$reqs --require assets/Resource/background/1280_1_a_loading.tga --require assets/Resource/background/SplashGrey_0_0.tga"
+          reqs="$reqs --require assets/Resource/CareerBoxDifficulty.res --require assets/Resource/CareerProfileFrame.res"
+          reqs="$reqs --require assets/Resource/career_points.tga --require assets/Resource/UI/BuyMenu.res"
+          reqs="$reqs --require assets/Resource/DialogHelpIngame.res --require assets/Resource/cs_logo.tga"
+          reqs="$reqs --require assets/Resource/gameui_french.txt --require assets/Resource/cstrike_russian.txt"
+          reqs="$reqs --require assets/Resource/valve_spanish.txt --require assets/Resource/czero_english.txt"
+          reqs="$reqs --require assets/platform/resource/platform_french.txt --require assets/platform/resource/vgui_russian.txt"
+          reqs="$reqs --require assets/platform/Friends/TrackerDialog.res --require assets/platform/Friends/friendsrefreshlogindialog.res"
+          reqs="$reqs --require assets/servers/serverbrowser_french.txt --require assets/servers/InternetGamesPage_Filters.res"
+          reqs="$reqs --require assets/platform/servers/serverbrowser_russian.txt --require assets/platform/servers/VACBannedConnRefusedDialog.res"
+          reqs="$reqs --require assets/gfx/vgui/CS_logo.tga --require assets/gfx/vgui/m4a1.tga"
+          reqs="$reqs --require assets/gfx/career/weapons/640_ak47.tga --require assets/gfx/thumbnails/maps/de_dust2_cz.tga"
+          reqs="$reqs --require assets/gfx/shell/colors.lst --require assets/gfx/shell/splash.bmp"
+          reqs="$reqs --require assets/sound/UI/buttonclick.wav --require assets/sound/ui/buttonclick.wav"
           for res in OptionsSubVideo OptionsSubMultiplayer OptionsSubVoice \
             OptionsSubMiscellaneous OptionsSubAudio MultiplayerAdvancedDialog GameLogo; do
             reqs="$reqs --require assets/resource/$res.res --require assets/Resource/$res.res"

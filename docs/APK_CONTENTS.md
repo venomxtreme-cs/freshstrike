@@ -74,12 +74,22 @@ arm64); the engine loads it with `dlopen` and calls `InitAPI` (see
 
 ## Port additions
 
-The from-source CS16 build layers `port/gameui/ui_overrides/resource/` over the stock and
-NextClient resources during CI staging. Those overrides ship corrected versions of
-`OptionsSubVideo.res`, `OptionsSubMultiplayer.res`, `OptionsSubVoice.res`,
-`OptionsSubMiscellaneous.res`, `OptionsSubAudio.res`, `MultiplayerAdvancedDialog.res` and
-`GameLogo.res` under both `assets/resource/` and `assets/Resource/`; the APK manifest check
-requires all of them.
+The from-source CS16 build layers `port/gameui/fallback_assets/` (complete stock
+Counter-Strike/Valve/Condition Zero UI resources, ~700 files) under
+`port/gameui/ui_overrides/resource/` over the stock and NextClient resources during
+CI staging. The fallback tree ships all stock dialogs, 800/1280 loading backgrounds,
+HD layouts, career textures/thumbnails, `gfx/vgui` weapon/skin art, shell lists and
+splash, `platform/Friends`, `platform/servers`, all non-English `gameui_*`/`valve_*`/
+`cstrike_*`/`platform_*`/`vgui_*`/`serverbrowser_*`/`trackerui_*` strings, and the
+stock `sound/UI` UI sounds (mirrored to `sound/ui`). The overrides ship corrected
+versions of `OptionsSubVideo.res`, `OptionsSubMultiplayer.res`, `OptionsSubVoice.res`,
+`OptionsSubMiscellaneous.res`, `OptionsSubAudio.res`, `MultiplayerAdvancedDialog.res`
+and `GameLogo.res` under both `assets/resource/` and `assets/Resource/`; the APK
+manifest check requires all of them plus the expanded resource tree. The shipped
+`libGameUI.so` is now built by `port/gameui10210` from the full Valve GameUI 10210
+source (`V3tR1l1oN/GameUI-10210` @ `86ff094`), replacing the partial NextClient
+GameUI library; `port/gameui` remains built for reference but its `libGameUI.so` is
+not packaged.
 
 ## Reproduce checklist
 

@@ -7,6 +7,7 @@ commit and the never-published parts, see below).
 | Submodule | URL | Pin | Date | Why this one |
 |---|---|---|---|---|
 | `upstream/NextClient` | `https://github.com/CS-NextClient/NextClient` (**public**) | `1b0c7bd4593ea7e59479b584c47c8cf6939ed3f4` | 2026-12-12 | `main` tip at extraction time; GameUI 2.4.0, `GameUINext004` / `ServerBrowserEx001` |
+| `GameUI-10210` (CI fetch, `port/gameui10210`) | `https://github.com/V3tR1l1oN/GameUI-10210` (**public**) | `86ff094c09951794f41b2712e5ee9a0e106ee5d5` | 2026-11-17 | complete Valve GameUI 10210 source (GameUI + vgui2 controls + career/demo UI + support sources); produces the shipped `libGameUI.so` |
 | `upstream/NclNitroApi` | `https://github.com/CS-NextClient/NclNitroApi` (**public**) | `ea8b002773d7d7e5c8362c6ba791b1aec460f78e` | 2026-10-03 | the Nitro account/backend repo the dev's tree used; its `dep/` records the older Linux-port SDK pin (`c9f95e6`) |
 | `upstream/ncl-hl1-source-sdk` | `https://github.com/CS-NextClient/ncl-hl1-source-sdk` (**public**) | `795021995fe9b0ef94fb0cbc1cb6fb269372011b` | 2026-11-19 | NextClient's `dep/ncl-hl1-source-sdk` gitlink / `main` (`support map prefix search and dialog context menus`). Supplies vgui2 / tier1 / tier2 / public sources and the GameUI-required headers |
 | `upstream/cs16-client` | `https://github.com/Velaron/cs16-client` (**public**) | `bb60674c120ae9bf8fa7854018bea8a77e71c17f` | 2026-08-24 | exact commit in the reference APK name `CS16Client_1.35-bb60674.apk` |
@@ -70,16 +71,31 @@ account, run `tools/remap_submodules.ps1` (or `.sh`), which points
 
 ### GameUI build dependencies (public, pinned in CI)
 
-The NextClient GameUI CMake port (`port/gameui/CMakeLists.txt`) takes these public
+The NextClient GameUI CMake port (`port/gameui/CMakeLists.txt`) and the shipped full
+GameUI 10210 port (`port/gameui10210/CMakeLists.txt`) take these public
 upstream checkouts as source-root cache variables; `.github/workflows/build-apks.yml`
 fetches them at the exact commits below before configuring:
 
 | Dependency | Public URL | Pin | Why |
 |---|---|---|---|
+| `GameUI-10210` | `https://github.com/V3tR1l1oN/GameUI-10210` | `86ff094c09951794f41b2712e5ee9a0e106ee5d5` | complete Valve GameUI 10210 sources; CI passes `-DGAMEUI10210_ROOT=...` and packages `gameui10210/libGameUI.so` |
 | `taocpp/json` | `https://github.com/taocpp/json` | `330129305f15fbfba5e0716db25e245f0b4d8b0f` (tag `1.0.0-beta.14`) | GameUI config/account JSON |
 | `taocpp/PEGTL` | `https://github.com/taocpp/PEGTL` | `d59d07a84cd437e2047c8303387c274587698aa9` (tag `3.2.9`) | parser headers required by taocpp/json |
 | `concurrencpp` | `https://github.com/David-Haim/concurrencpp` | `7a88f5401e15e1b64acae70077e40df1a5a9f6bf` (tag `v.0.1.7`) | async task runtime used by GameUI |
 | `source-engine` (tier0/tier1/vstdlib) | `https://github.com/nillerusr/source-engine` | `9f9a2053b7a449ec8389c3eeaad693aa113396ec` | original public `tier0`, `tier1`, `vstdlib` sources compiled by `port/shims` into `libtier0.so`/`libvstdlib.so`; CI sparse-checks out `tier0 tier1 vstdlib public common mathlib unitlib inputsystem utils/lzma` |
+
+### Stock resource trees committed to `port/gameui/fallback_assets`
+
+The APK assets include the stock Counter-Strike/Valve/Condition Zero UI resource,
+texture, sound and localization trees. They were assembled once from these pinned
+trees and are committed as data (no upstream checkout is needed at CI time):
+
+| Source | Pin | Files contributed |
+|---|---|---|
+| `tonitaga/cstrike` | `db0613b843c1de499105bb25579d7b2281fdefd2` | `cstrike/resource`, `cstrike/gfx/vgui`, `cstrike/gfx/shell`, `valve/gfx/vgui`, `platform/resource`, `platform/Friends`, `platform/servers` |
+| `ThoratSoham/Counter-Strike-Condition-Zero-AI-Enabled` | `69b658d3fc9ebe2bb4aa376fbdf724824e7038d6` | `czero/resource`, `czero/gfx/career`, `czero/gfx/thumbnails`, `czero/gfx/shell` |
+| `venomxtreme-cs/FreshStrike1.6-private` | `653da67259ab1457623e323f1c8b77bb51077018` | `stage_seed/valve/resource`, `stage_seed/valve/sound/UI`, `stage_seed/cstrike/resource`, `stage_seed/cstrike/gfx/shell/splash.bmp` |
+| `baarsik/CounterStrikeExtended` | `a39897bd9a0fbd72228d030ef6aa25f5b9db7d54` | non-English `gameui_*`, `valve_*`, `cstrike_*` translations from `src/deploy/localization/{valve,cstrike}/resource` |
 
 ## Caveat: the reference engine commit is not public
 

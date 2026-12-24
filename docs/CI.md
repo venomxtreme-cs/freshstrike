@@ -104,7 +104,8 @@ half of NextClient's Android build is public and half never was:
 | `libtier0.so`, `libvstdlib.so` (Android shims GameUI/vgui2 link against) | original public `nillerusr/source-engine` `tier0`/`tier1`/`vstdlib` + `port/shims` old-ABI adapters | **built** |
 | engine, filesystem, menu, three GLES renderers | `xash3d-fwgs` pin | **built** (stock) |
 | `cl_dll`, ReGameDLL_CS, `mainui_cpp`, yapb | `cs16-client` pin | **built** (stock) |
-| NextClient GameUI (`libGameUI.so`, GameUI 2.4.0) | `CS-NextClient/NextClient` pin — built by our Android CMake port in `port/gameui/` with SDK/NextClient overlays; private `Nk*`/`Account/*` modules are not in the public tree and still need Ghidra-based reimplementation | **built** (partial: public modules + overlays) |
+| NextClient GameUI (`libGameUI.so`, GameUI 2.4.0) | `CS-NextClient/NextClient` pin - built by our Android CMake port in `port/gameui/` with SDK/NextClient overlays; private `Nk*`/`Account/*` modules are not in the public tree | **built** (kept in the build tree but no longer packaged: `gameui10210/libGameUI.so` is the shipped GameUI) |
+| Full Valve GameUI 10210 (`libGameUI.so`) | `V3tR1l1oN/GameUI-10210` pin `86ff094`, built by `port/gameui10210/` (129 GameUI sources + vgui2 controls + career/demo UI + support sources, Android overlays, offline Steam/SDL shims compiled in) | **built and packaged** (replaces NextClient `libGameUI.so` in both APKs) |
 | `libvgui2.so` (runtime GameUI links to) | `ncl-hl1-source-sdk` pin `7950219`, `vgui2/src` — text is drawn by the host's TrueType atlas (`port/vgui2_support/src/host_font.cpp`) | **built** |
 | Steam stand-in | `port/gameui/android/steam_api_stub.cpp` compiled hidden into `libGameUI.so` — offline apps/utils/matchmaking defaults; no `libsteam_api.so` built, linked, packaged or preloaded | **built** (offline stub) |
 | NextClient HUD (`cl_dll/nk`, 47 files: radar, killfeed, avatars) | **not public** — exists only inside the shipped `libclient_android_arm64.so` | **cannot be compiled from source at all** |
@@ -165,18 +166,30 @@ if one of those was installed, uninstall it once with
 The `cs16` job stages the GameUI resource tree in
 `$RUNNER_TEMP/cs16/android/app/src/main/assets` in this order:
 
-1. `port/gameui/fallback_assets/` — stock Counter-Strike/Valve UI resources
-   (loading dialogs, menus, icons, schemes, English strings) so dialogs resolve even when
-   the external game directory is missing files.
+1. `port/gameui/fallback_assets/` — complete stock Counter-Strike/Valve/Condition
+   Zero UI resources: loading dialogs, menus, schemes, English and translated
+   `gameui_*`/`valve_*`/`cstrike_*`/`platform_*`/`vgui_*`/`serverbrowser_*`/`trackerui_*`
+   strings, 800/1280 loading backgrounds, HD layouts, career textures and map
+   thumbnails, shell lists/splash, `platform/Friends`, `platform/servers`, `gfx/vgui`
+   weapon/skin art and UI sounds, so dialogs resolve even when the external game
+   directory is missing files.
 2. `$RUNNER_TEMP/ncl/NextClient/assets/cstrike/` and `.../platform/` — the NextClient
    resource overlay and platform data.
 3. `port/gameui/ui_overrides/resource/` — FreshStrike's corrected resources:
    `OptionsSubVideo.res`, `OptionsSubMultiplayer.res`, `OptionsSubVoice.res`,
    `OptionsSubMiscellaneous.res`, `OptionsSubAudio.res`,
    `MultiplayerAdvancedDialog.res` and `GameLogo.res`.
-4. The merged `resource/` tree is mirrored to `Resource/`, and the servers tree to
-   `servers/`/`Servers/`, because APK asset lookups are case-sensitive while the engine
-   and GameUI mix both spellings.
+4. The merged `resource/` tree is mirrored to `Resource/`, the servers tree to
+   `servers/`/`Servers/`, and `sound/UI` to `sound/ui`, because APK asset lookups are
+   case-sensitive while the engine and GameUI mix both spellings.
+
+The GameUI libraries are built from `port/gameui10210` (full Valve GameUI 10210)
+instead of `port/gameui`; CI copies `$build/gameui10210/libGameUI.so` into jniLibs.
+The workflow's staging and manifest checks assert the expanded fallback tree
+(`BackgroundScheme.txt`, `HD_BackgroundLayout.txt`, 800/1280 backgrounds,
+`Career*.res`, `career_points.tga`, `cs_logo.tga`, `DialogHelpIngame.res`, BuyMenu
+resources, translated resource/platform/Friends/servers strings, `gfx/vgui`,
+`gfx/career`, `gfx/thumbnails`, `gfx/shell`, and both `sound/UI`/`sound/ui`).
 
 The override files remove `BuildModeDialog` blocks (which otherwise create visible
 floating dialogs), fix `OptionsSubVoice.res` field names, hide the page-local
