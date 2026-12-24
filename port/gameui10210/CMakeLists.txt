@@ -170,7 +170,16 @@ set(GAMEUI10210_SOURCES
 
 add_library(gameui10210 SHARED ${GAMEUI10210_SOURCES})
 
+# Linux/Android filesystems are case-sensitive: some upstream sources include
+# "IGameUIFuncs.h" while the tree ships engine/igameuifuncs.h. Stage exact-name
+# copies of headers whose casing differs so both Windows and Linux resolve them.
+set(GAMEUI10210_CASE_COMPAT "${CMAKE_CURRENT_BINARY_DIR}/case_compat")
+file(MAKE_DIRECTORY "${GAMEUI10210_CASE_COMPAT}")
+configure_file("${GAMEUI10210_SRC}/engine/igameuifuncs.h"
+    "${GAMEUI10210_CASE_COMPAT}/IGameUIFuncs.h" COPYONLY)
+
 target_include_directories(gameui10210 PRIVATE
+    "${GAMEUI10210_CASE_COMPAT}"
     "${CMAKE_CURRENT_SOURCE_DIR}/android_compat"
     "${GAMEUI10210_SRC}/GameUI"
     "${GAMEUI10210_SRC}/cstrike/common"
