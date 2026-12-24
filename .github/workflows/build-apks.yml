@@ -627,7 +627,7 @@ jobs:
             platform/servers/serverbrowser_russian.txt platform/servers/Regions.vdf \
             platform/servers/VACBannedConnRefusedDialog.res \
             gfx/vgui/CS_logo.tga gfx/vgui/crosshair.tga gfx/vgui/m4a1.tga \
-            gfx/vgui/fonts/800_Basic\ Text.tga \
+            gfx/vgui/fonts/800_Briefing\ Text.tga \
             gfx/career/weapons/640_ak47.tga gfx/career/round_corner_nw.tga \
             gfx/career/medals/Medal.01_Active.tga \
             gfx/thumbnails/maps/de_dust2_cz.tga gfx/thumbnails/skins/arctic.tga \
