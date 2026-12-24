@@ -86,10 +86,7 @@ versions of `OptionsSubVideo.res`, `OptionsSubMultiplayer.res`, `OptionsSubVoice
 `OptionsSubMiscellaneous.res`, `OptionsSubAudio.res`, `MultiplayerAdvancedDialog.res`
 and `GameLogo.res` under both `assets/resource/` and `assets/Resource/`; the APK
 manifest check requires all of them plus the expanded resource tree. The shipped
-`libGameUI.so` is now built by `port/gameui10210` from the full Valve GameUI 10210
-source (`V3tR1l1oN/GameUI-10210` @ `86ff094`), replacing the partial NextClient
-GameUI library; `port/gameui` remains built for reference but its `libGameUI.so` is
-not packaged.
+`libGameUI.so` remains the NextClient GameUI built by `port/gameui`.
 
 ## Reproduce checklist
 

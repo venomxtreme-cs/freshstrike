@@ -38,8 +38,6 @@ env:
   CS16_SHA: bb60674c120ae9bf8fa7854018bea8a77e71c17f
   # NextClient GameUI + vgui2 sources (public upstreams, built by port/gameui)
   NEXTCLIENT_SHA: 1b0c7bd4593ea7e59479b584c47c8cf6939ed3f4
-  # Full Valve GameUI 10210 source (GoldSrc GameUI + vgui2 controls + career UI)
-  GAMEUI10210_SHA: 86ff094c09951794f41b2712e5ee9a0e106ee5d5
   NCL_SDK_SHA: 795021995fe9b0ef94fb0cbc1cb6fb269372011b
   TAOCPP_JSON_SHA: 330129305f15fbfba5e0716db25e245f0b4d8b0f
   PEGTL_SHA: d59d07a84cd437e2047c8303387c274587698aa9
@@ -179,11 +177,6 @@ jobs:
           git -C "$RUNNER_TEMP/ncl/NextClient" fetch -q --depth 1 --filter=blob:none \
             https://github.com/CS-NextClient/NextClient.git "$NEXTCLIENT_SHA"
           git -C "$RUNNER_TEMP/ncl/NextClient" checkout -q FETCH_HEAD
-          # Full Valve GameUI 10210 tree (complete GameUI + vgui2 controls +
-          # career/demo UI + support sources); becomes the shipped libGameUI.so.
-          mkdir -p "$RUNNER_TEMP/ncl/GameUI-10210"
-          fetch_pin https://github.com/V3tR1l1oN/GameUI-10210.git \
-            "$RUNNER_TEMP/ncl/GameUI-10210" "$GAMEUI10210_SHA"
           mkdir -p "$RUNNER_TEMP/ncl/sdk" "$RUNNER_TEMP/ncl/taocpp-json" "$RUNNER_TEMP/ncl/PEGTL" "$RUNNER_TEMP/ncl/concurrencpp"
           fetch_pin https://github.com/CS-NextClient/ncl-hl1-source-sdk.git "$RUNNER_TEMP/ncl/sdk" "$NCL_SDK_SHA"
           fetch_pin https://github.com/taocpp/json.git "$RUNNER_TEMP/ncl/taocpp-json" "$TAOCPP_JSON_SHA"
@@ -209,7 +202,6 @@ jobs:
             cmake -B "$RUNNER_TEMP/port-xash-$abi" -S port -G Ninja \
               -DXASH_ENGINE_ROOT="$RUNNER_TEMP/xash" \
               -DNEXTCLIENT_ROOT="$RUNNER_TEMP/ncl/NextClient" \
-              -DGAMEUI10210_ROOT="$RUNNER_TEMP/ncl/GameUI-10210" \
               -DNCL_SDK_SOURCE_ROOT="$RUNNER_TEMP/ncl/sdk" \
               -DTAOCPP_JSON_ROOT="$RUNNER_TEMP/ncl/taocpp-json" \
               -DTAOCPP_PEGTL_ROOT="$RUNNER_TEMP/ncl/PEGTL" \
@@ -228,7 +220,7 @@ jobs:
             for so in \
               "$build/shims/tier0/libtier0.so" \
               "$build/shims/vstdlib/libvstdlib.so" \
-              "$build/gameui10210/libGameUI.so" \
+              "$build/gameui/libGameUI.so" \
               "$build/gameui/libvgui2.so" \
               "$build/gameui/libvgui2_support.so"; do
               [ -f "$so" ] || { echo "missing built library: $so"; exit 1; }
@@ -470,11 +462,6 @@ jobs:
             https://github.com/CS-NextClient/NextClient.git "$NEXTCLIENT_SHA"
           git -C "$RUNNER_TEMP/ncl/NextClient" checkout -q FETCH_HEAD
           git -C "$RUNNER_TEMP/ncl/NextClient" lfs pull
-          # Full Valve GameUI 10210 tree (complete GameUI + vgui2 controls +
-          # career/demo UI + support sources); becomes the shipped libGameUI.so.
-          mkdir -p "$RUNNER_TEMP/ncl/GameUI-10210"
-          fetch_pin https://github.com/V3tR1l1oN/GameUI-10210.git \
-            "$RUNNER_TEMP/ncl/GameUI-10210" "$GAMEUI10210_SHA"
           mkdir -p "$RUNNER_TEMP/ncl/sdk" "$RUNNER_TEMP/ncl/taocpp-json" "$RUNNER_TEMP/ncl/PEGTL" "$RUNNER_TEMP/ncl/concurrencpp"
           fetch_pin https://github.com/CS-NextClient/ncl-hl1-source-sdk.git "$RUNNER_TEMP/ncl/sdk" "$NCL_SDK_SHA"
           fetch_pin https://github.com/taocpp/json.git "$RUNNER_TEMP/ncl/taocpp-json" "$TAOCPP_JSON_SHA"
@@ -500,7 +487,6 @@ jobs:
             cmake -B "$RUNNER_TEMP/port-cs16-$abi" -S port -G Ninja \
               -DXASH_ENGINE_ROOT="$RUNNER_TEMP/xash" \
               -DNEXTCLIENT_ROOT="$RUNNER_TEMP/ncl/NextClient" \
-              -DGAMEUI10210_ROOT="$RUNNER_TEMP/ncl/GameUI-10210" \
               -DNCL_SDK_SOURCE_ROOT="$RUNNER_TEMP/ncl/sdk" \
               -DTAOCPP_JSON_ROOT="$RUNNER_TEMP/ncl/taocpp-json" \
               -DTAOCPP_PEGTL_ROOT="$RUNNER_TEMP/ncl/PEGTL" \
@@ -518,7 +504,7 @@ jobs:
             for so in \
               "$build/shims/tier0/libtier0.so" \
               "$build/shims/vstdlib/libvstdlib.so" \
-              "$build/gameui10210/libGameUI.so" \
+              "$build/gameui/libGameUI.so" \
               "$build/gameui/libvgui2.so" \
               "$build/gameui/libvgui2_support.so"; do
               [ -f "$so" ] || { echo "missing built library: $so"; exit 1; }

@@ -44,17 +44,6 @@ endforeach()
 # roots are cache variables so CI can clone them into a scratch directory and
 # local builds can use upstream/ directly.
 # ---------------------------------------------------------------------------
-# ---------------------------------------------------------------------------
-# Full Valve GameUI 10210 (GoldSrc client UI) for Android
-#
-# Built from the pinned V3tR1l1oN/GameUI-10210 tree. This is the shipped
-# libGameUI.so: complete GameUI + vgui2 controls + career/demo UI, layered over
-# the host's vgui2/surface interfaces.
-# ---------------------------------------------------------------------------
-if(ANDROID)
-    add_subdirectory(gameui10210)
-endif()
-
 if(ANDROID)
     add_subdirectory(gameui)
 endif()

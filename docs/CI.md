@@ -104,9 +104,8 @@ half of NextClient's Android build is public and half never was:
 | `libtier0.so`, `libvstdlib.so` (Android shims GameUI/vgui2 link against) | original public `nillerusr/source-engine` `tier0`/`tier1`/`vstdlib` + `port/shims` old-ABI adapters | **built** |
 | engine, filesystem, menu, three GLES renderers | `xash3d-fwgs` pin | **built** (stock) |
 | `cl_dll`, ReGameDLL_CS, `mainui_cpp`, yapb | `cs16-client` pin | **built** (stock) |
-| NextClient GameUI (`libGameUI.so`, GameUI 2.4.0) | `CS-NextClient/NextClient` pin - built by our Android CMake port in `port/gameui/` with SDK/NextClient overlays; private `Nk*`/`Account/*` modules are not in the public tree | **built** (kept in the build tree but no longer packaged: `gameui10210/libGameUI.so` is the shipped GameUI) |
-| Full Valve GameUI 10210 (`libGameUI.so`) | `V3tR1l1oN/GameUI-10210` pin `86ff094`, built by `port/gameui10210/` (129 GameUI sources + vgui2 controls + career/demo UI + support sources, Android overlays, offline Steam/SDL shims compiled in) | **built and packaged** (replaces NextClient `libGameUI.so` in both APKs) |
-| `libvgui2.so` (runtime GameUI links to) | `ncl-hl1-source-sdk` pin `7950219`, `vgui2/src` — text is drawn by the host's TrueType atlas (`port/vgui2_support/src/host_font.cpp`) | **built** |
+| NextClient GameUI (`libGameUI.so`, GameUI 2.4.0) | `CS-NextClient/NextClient` pin - built by our Android CMake port in `port/gameui/` with SDK/NextClient overlays; private `Nk*`/`Account/*` modules are not in the public tree and still need Ghidra-based reimplementation | **built** (partial: public modules + overlays) |
+| `libvgui2.so` (runtime GameUI links to) | `ncl-hl1-source-sdk` pin `7950219`, `vgui2/src` - text is drawn by the host's TrueType atlas (`port/vgui2_support/src/host_font.cpp`) | **built** |
 | Steam stand-in | `port/gameui/android/steam_api_stub.cpp` compiled hidden into `libGameUI.so` — offline apps/utils/matchmaking defaults; no `libsteam_api.so` built, linked, packaged or preloaded | **built** (offline stub) |
 | NextClient HUD (`cl_dll/nk`, 47 files: radar, killfeed, avatars) | **not public** — exists only inside the shipped `libclient_android_arm64.so` | **cannot be compiled from source at all** |
 | `Nk*` menu pages (`mainui_cpp/menus`) | **not public** — same reason | **cannot be compiled from source at all** |
@@ -183,9 +182,9 @@ The `cs16` job stages the GameUI resource tree in
    `servers/`/`Servers/`, and `sound/UI` to `sound/ui`, because APK asset lookups are
    case-sensitive while the engine and GameUI mix both spellings.
 
-The GameUI libraries are built from `port/gameui10210` (full Valve GameUI 10210)
-instead of `port/gameui`; CI copies `$build/gameui10210/libGameUI.so` into jniLibs.
-The workflow's staging and manifest checks assert the expanded fallback tree
+The shipped GameUI remains the NextClient GameUI built by `port/gameui`
+(`$build/gameui/libGameUI.so`). The workflow's staging and manifest checks assert
+the expanded fallback tree
 (`BackgroundScheme.txt`, `HD_BackgroundLayout.txt`, 800/1280 backgrounds,
 `Career*.res`, `career_points.tga`, `cs_logo.tga`, `DialogHelpIngame.res`, BuyMenu
 resources, translated resource/platform/Friends/servers strings, `gfx/vgui`,

@@ -7,7 +7,6 @@ commit and the never-published parts, see below).
 | Submodule | URL | Pin | Date | Why this one |
 |---|---|---|---|---|
 | `upstream/NextClient` | `https://github.com/CS-NextClient/NextClient` (**public**) | `1b0c7bd4593ea7e59479b584c47c8cf6939ed3f4` | 2026-12-12 | `main` tip at extraction time; GameUI 2.4.0, `GameUINext004` / `ServerBrowserEx001` |
-| `GameUI-10210` (CI fetch, `port/gameui10210`) | `https://github.com/V3tR1l1oN/GameUI-10210` (**public**) | `86ff094c09951794f41b2712e5ee9a0e106ee5d5` | 2026-11-17 | complete Valve GameUI 10210 source (GameUI + vgui2 controls + career/demo UI + support sources); produces the shipped `libGameUI.so` |
 | `upstream/NclNitroApi` | `https://github.com/CS-NextClient/NclNitroApi` (**public**) | `ea8b002773d7d7e5c8362c6ba791b1aec460f78e` | 2026-10-03 | the Nitro account/backend repo the dev's tree used; its `dep/` records the older Linux-port SDK pin (`c9f95e6`) |
 | `upstream/ncl-hl1-source-sdk` | `https://github.com/CS-NextClient/ncl-hl1-source-sdk` (**public**) | `795021995fe9b0ef94fb0cbc1cb6fb269372011b` | 2026-11-19 | NextClient's `dep/ncl-hl1-source-sdk` gitlink / `main` (`support map prefix search and dialog context menus`). Supplies vgui2 / tier1 / tier2 / public sources and the GameUI-required headers |
 | `upstream/cs16-client` | `https://github.com/Velaron/cs16-client` (**public**) | `bb60674c120ae9bf8fa7854018bea8a77e71c17f` | 2026-08-24 | exact commit in the reference APK name `CS16Client_1.35-bb60674.apk` |
@@ -71,14 +70,12 @@ account, run `tools/remap_submodules.ps1` (or `.sh`), which points
 
 ### GameUI build dependencies (public, pinned in CI)
 
-The NextClient GameUI CMake port (`port/gameui/CMakeLists.txt`) and the shipped full
-GameUI 10210 port (`port/gameui10210/CMakeLists.txt`) take these public
+The NextClient GameUI CMake port (`port/gameui/CMakeLists.txt`) takes these public
 upstream checkouts as source-root cache variables; `.github/workflows/build-apks.yml`
 fetches them at the exact commits below before configuring:
 
 | Dependency | Public URL | Pin | Why |
 |---|---|---|---|
-| `GameUI-10210` | `https://github.com/V3tR1l1oN/GameUI-10210` | `86ff094c09951794f41b2712e5ee9a0e106ee5d5` | complete Valve GameUI 10210 sources; CI passes `-DGAMEUI10210_ROOT=...` and packages `gameui10210/libGameUI.so` |
 | `taocpp/json` | `https://github.com/taocpp/json` | `330129305f15fbfba5e0716db25e245f0b4d8b0f` (tag `1.0.0-beta.14`) | GameUI config/account JSON |
 | `taocpp/PEGTL` | `https://github.com/taocpp/PEGTL` | `d59d07a84cd437e2047c8303387c274587698aa9` (tag `3.2.9`) | parser headers required by taocpp/json |
 | `concurrencpp` | `https://github.com/David-Haim/concurrencpp` | `7a88f5401e15e1b64acae70077e40df1a5a9f6bf` (tag `v.0.1.7`) | async task runtime used by GameUI |
