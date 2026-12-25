@@ -514,6 +514,130 @@ void HostSurface::DrawFlushText()
 }
 
 /*
+ * Minimal BMP reader for the VGUI2 surface.
+ *
+ * Stock CS/Valve spray logos are 8-bit indexed uncompressed BMPs, and the
+ * logo remapper writes the same shape, while the engine's COM_LoadFile path
+ * used by DrawSetTextureFile does not decode BMP to RGBA for us. Supported:
+ * uncompressed (BI_RGB) 8-bit palette, 24-bit BGR and 32-bit BGRA. Rows are
+ * normalized to top-down RGBA, matching HostDecodeTGA.
+ */
+static unsigned int HostReadLE16( const unsigned char *p )
+{
+	return ( unsigned int )p[0] | (( unsigned int )p[1] << 8 );
+}
+
+static unsigned int HostReadLE32( const unsigned char *p )
+{
+	return ( unsigned int )p[0] | (( unsigned int )p[1] << 8 ) |
+		(( unsigned int )p[2] << 16 ) | (( unsigned int )p[3] << 24 );
+}
+
+static unsigned char *HostDecodeBMP( const unsigned char *data, int size, int &outWide, int &outTall )
+{
+	outWide = outTall = 0;
+
+	if( !data || size < 54 || data[0] != 'B' || data[1] != 'M' )
+		return nullptr;
+
+	const unsigned int pixelOffset = HostReadLE32( data + 10 );
+	const unsigned int dibSize = HostReadLE32( data + 14 );
+	if( dibSize < 40 || dibSize > ( unsigned int )( size - 14 ))
+		return nullptr;
+
+	const int wide = ( int )HostReadLE32( data + 18 );
+	const int rawHeight = ( int )HostReadLE32( data + 22 );
+	const unsigned int bpp = HostReadLE16( data + 28 );
+	const unsigned int compression = HostReadLE32( data + 30 );
+	const unsigned int colorsUsed = HostReadLE32( data + 46 );
+
+	if( wide <= 0 || wide > 8192 || rawHeight == 0 || rawHeight > 8192 || rawHeight < -8192 )
+		return nullptr;
+	if( compression != 0 ) // BI_RGB only
+		return nullptr;
+	if( bpp != 8 && bpp != 24 && bpp != 32 )
+		return nullptr;
+	if( pixelOffset < 14 + dibSize || pixelOffset >= ( unsigned int )size )
+		return nullptr;
+
+	const int tall = rawHeight < 0 ? -rawHeight : rawHeight;
+	const bool topDown = rawHeight < 0;
+	unsigned char palette[256][4];
+	memset( palette, 0, sizeof( palette ));
+
+	if( bpp == 8 )
+	{
+		if( colorsUsed > 256 )
+			return nullptr;
+
+		const unsigned int paletteCount = colorsUsed ? colorsUsed : 256;
+		const unsigned int paletteStart = 14 + dibSize;
+		const size_t paletteBytes = ( size_t )paletteCount * 4;
+
+		if( paletteStart > pixelOffset || paletteBytes > pixelOffset - paletteStart ||
+		    paletteBytes > ( size_t )size - paletteStart )
+			return nullptr;
+
+		for( unsigned int i = 0; i < paletteCount; i++ )
+		{
+			const unsigned char *entry = data + paletteStart + ( size_t )i * 4;
+			palette[i][0] = entry[2]; // R
+			palette[i][1] = entry[1]; // G
+			palette[i][2] = entry[0]; // B
+			palette[i][3] = 255;
+		}
+	}
+
+	const size_t stride = ((( size_t )wide * bpp + 31 ) / 32 ) * 4;
+	if( stride == 0 || pixelOffset > ( unsigned int )size ||
+	    stride > ( size_t )size - pixelOffset ||
+	    ( size_t )tall > (( size_t )size - pixelOffset ) / stride )
+		return nullptr;
+
+	const size_t total = ( size_t )wide * tall;
+	unsigned char *rgba = ( unsigned char * )malloc( total * 4 );
+	if( !rgba )
+		return nullptr;
+
+	for( int y = 0; y < tall; y++ )
+	{
+		const int srcY = topDown ? y : tall - 1 - y;
+		const unsigned char *row = data + pixelOffset + ( size_t )srcY * stride;
+		unsigned char *dstRow = rgba + ( size_t )y * wide * 4;
+
+		for( int x = 0; x < wide; x++ )
+		{
+			unsigned char r, g, b, a = 255;
+
+			if( bpp == 8 )
+			{
+				const unsigned int index = row[x];
+				r = palette[index][0];
+				g = palette[index][1];
+				b = palette[index][2];
+			}
+			else if( bpp == 24 )
+			{
+				const unsigned char *px = row + ( size_t )x * 3;
+				b = px[0]; g = px[1]; r = px[2];
+			}
+			else
+			{
+				const unsigned char *px = row + ( size_t )x * 4;
+				b = px[0]; g = px[1]; r = px[2];
+			}
+
+			unsigned char *dst = dstRow + ( size_t )x * 4;
+			dst[0] = r; dst[1] = g; dst[2] = b; dst[3] = a;
+		}
+	}
+
+	outWide = wide;
+	outTall = tall;
+	return rgba;
+}
+
+/*
  * Minimal TGA reader for the VGUI2 surface.
  *
  * The engine's imagelib is not exported to support modules, so the host has to
@@ -723,6 +847,13 @@ static unsigned char *HostDecodeTGA( const unsigned char *data, int size, int &o
 	return rgba;
 }
 
+static unsigned char *HostDecodeImage( const unsigned char *data, int size, int &outWide, int &outTall )
+{
+	if( data && size >= 2 && data[0] == 'B' && data[1] == 'M' )
+		return HostDecodeBMP( data, size, outWide, outTall );
+	return HostDecodeTGA( data, size, outWide, outTall );
+}
+
 void HostSurface::DrawSetTextureFile( int id, const char *filename, int hardwareFilter, bool forceReload )
 {
 	(void)hardwareFilter;
@@ -785,11 +916,19 @@ void HostSurface::DrawSetTextureFile( int id, const char *filename, int hardware
 
 	if( !data && !strchr( filename, '.' ))
 	{
-		snprintf( pathBuf, sizeof( pathBuf ), "%s.tga", filename );
-		length = 0;
-		data = g_host.engfuncs->COM_LoadFile( pathBuf, 0, &length );
-		if( data )
-			loadedName = pathBuf;
+		static const char *const kFallbackExts[] = { ".tga", ".bmp" };
+
+		for( const char *ext : kFallbackExts )
+		{
+			snprintf( pathBuf, sizeof( pathBuf ), "%s%s", filename, ext );
+			length = 0;
+			data = g_host.engfuncs->COM_LoadFile( pathBuf, 0, &length );
+			if( data )
+			{
+				loadedName = pathBuf;
+				break;
+			}
+		}
 	}
 
 	if( !data || length <= 0 )
@@ -807,7 +946,7 @@ void HostSurface::DrawSetTextureFile( int id, const char *filename, int hardware
 	}
 
 	int wide = 0, tall = 0;
-	unsigned char *rgba = HostDecodeTGA( data, length, wide, tall );
+	unsigned char *rgba = HostDecodeImage( data, length, wide, tall );
 
 	if( g_host.engfuncs->COM_FreeFile )
 		g_host.engfuncs->COM_FreeFile( data );

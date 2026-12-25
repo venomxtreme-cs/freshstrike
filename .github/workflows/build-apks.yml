@@ -618,6 +618,8 @@ jobs:
             gfx/career/medals/Medal.01_Active.tga \
             gfx/thumbnails/maps/de_dust2_cz.tga gfx/thumbnails/skins/arctic.tga \
             gfx/shell/colors.lst gfx/shell/kb_act.lst gfx/shell/splash.bmp \
+            media/gamestartup.mp3 logos/lambda.bmp logos/8ball1.bmp \
+            platform/config/InGameDialogConfig.vdf platform/config/ServerBrowser.vdf \
             sound/UI/buttonclick.wav sound/ui/buttonclick.wav; do
             [ -f "$assets/$req" ] || { echo "missing staged asset: $req"; find "$assets" -name "$(basename "$req")" | head -5; exit 1; }
           done
@@ -701,6 +703,8 @@ jobs:
           reqs="$reqs --require assets/gfx/vgui/CS_logo.tga --require assets/gfx/vgui/m4a1.tga"
           reqs="$reqs --require assets/gfx/career/weapons/640_ak47.tga --require assets/gfx/thumbnails/maps/de_dust2_cz.tga"
           reqs="$reqs --require assets/gfx/shell/colors.lst --require assets/gfx/shell/splash.bmp"
+          reqs="$reqs --require assets/media/gamestartup.mp3 --require assets/logos/lambda.bmp --require assets/logos/8ball1.bmp"
+          reqs="$reqs --require assets/platform/config/InGameDialogConfig.vdf --require assets/platform/config/ServerBrowser.vdf"
           reqs="$reqs --require assets/sound/UI/buttonclick.wav --require assets/sound/ui/buttonclick.wav"
           for res in OptionsSubVideo OptionsSubMultiplayer OptionsSubVoice \
             OptionsSubMiscellaneous OptionsSubAudio MultiplayerAdvancedDialog GameLogo; do

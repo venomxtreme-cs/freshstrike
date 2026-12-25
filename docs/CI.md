@@ -169,9 +169,12 @@ The `cs16` job stages the GameUI resource tree in
    Zero UI resources: loading dialogs, menus, schemes, English and translated
    `gameui_*`/`valve_*`/`cstrike_*`/`platform_*`/`vgui_*`/`serverbrowser_*`/`trackerui_*`
    strings, 800/1280 loading backgrounds, HD layouts, career textures and map
-   thumbnails, shell lists/splash, `platform/Friends`, `platform/servers`, `gfx/vgui`
-   weapon/skin art and UI sounds, so dialogs resolve even when the external game
-   directory is missing files.
+   thumbnails, shell lists/splash, `media/gamestartup.mp3`, `logos/*.bmp` spray
+   logos and `platform/config/*.vdf` defaults, `platform/Friends`,
+   `platform/servers`, `gfx/vgui` weapon/skin art and UI sounds, so dialogs and
+   the stock game menu resolve even when the external game directory is missing
+   files. `DrawSetTextureFile` in `port/vgui2_support` falls back to `.tga`
+   then `.bmp` and decodes uncompressed BMP logos to RGBA.
 2. `$RUNNER_TEMP/ncl/NextClient/assets/cstrike/` and `.../platform/` — the NextClient
    resource overlay and platform data.
 3. `port/gameui/ui_overrides/resource/` — FreshStrike's corrected resources:
@@ -188,7 +191,8 @@ the expanded fallback tree
 (`BackgroundScheme.txt`, `HD_BackgroundLayout.txt`, 800/1280 backgrounds,
 `Career*.res`, `career_points.tga`, `cs_logo.tga`, `DialogHelpIngame.res`, BuyMenu
 resources, translated resource/platform/Friends/servers strings, `gfx/vgui`,
-`gfx/career`, `gfx/thumbnails`, `gfx/shell`, and both `sound/UI`/`sound/ui`).
+`gfx/career`, `gfx/thumbnails`, `gfx/shell`, `media/gamestartup.mp3`,
+`logos/*.bmp`, `platform/config/*.vdf`, and both `sound/UI`/`sound/ui`).
 
 The override files remove `BuildModeDialog` blocks (which otherwise create visible
 floating dialogs), fix `OptionsSubVoice.res` field names, hide the page-local

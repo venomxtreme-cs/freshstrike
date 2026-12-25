@@ -79,9 +79,13 @@ Counter-Strike/Valve/Condition Zero UI resources, ~700 files) under
 `port/gameui/ui_overrides/resource/` over the stock and NextClient resources during
 CI staging. The fallback tree ships all stock dialogs, 800/1280 loading backgrounds,
 HD layouts, career textures/thumbnails, `gfx/vgui` weapon/skin art, shell lists and
-splash, `platform/Friends`, `platform/servers`, all non-English `gameui_*`/`valve_*`/
+splash, `media/gamestartup.mp3`, `logos/*.bmp` spray logos (stock Valve set),
+`platform/config/*.vdf`, `platform/Friends`, `platform/servers`, all non-English
+`gameui_*`/`valve_*`/
 `cstrike_*`/`platform_*`/`vgui_*`/`serverbrowser_*`/`trackerui_*` strings, and the
-stock `sound/UI` UI sounds (mirrored to `sound/ui`). The overrides ship corrected
+stock `sound/UI` UI sounds (mirrored to `sound/ui`). The engine overlay also
+normalizes search-path separators in `filesystem/searchpath.c`, and the VGUI2
+host decodes `.bmp` logos as a fallback after `.tga`. The overrides ship corrected
 versions of `OptionsSubVideo.res`, `OptionsSubMultiplayer.res`, `OptionsSubVoice.res`,
 `OptionsSubMiscellaneous.res`, `OptionsSubAudio.res`, `MultiplayerAdvancedDialog.res`
 and `GameLogo.res` under both `assets/resource/` and `assets/Resource/`; the APK
